@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import re
+import shlex
 import subprocess
 import sys
 import threading
@@ -56,6 +57,16 @@ def test_history_preserves_literal_image_labels_and_omits_only_clipboard_images(
     app.images[2] = ("shot.png", PNG)
     app.image_paths[2] = "shot.png"
     assert app.for_history("[Image #1] [Image #2] " + text) == "shot.png " + text
+
+
+def test_history_does_not_expand_an_image_label_inside_a_pasted_filename(tmp_path):
+    app = ui.Interactive(session.create(tmp_path, interactive=True), tmp_path, pt_output=DummyOutput())
+    paths = [tmp_path / "notes [Image #2].png", tmp_path / "second.png"]
+    for path in paths:
+        path.write_bytes(PNG)
+    tokens = "".join(app.on_paste(str(path)) for path in paths)
+    assert tokens == "[Image #1] [Image #2] "
+    assert shlex.split(app.for_history(tokens)) == [str(path) for path in paths]
 
 
 def test_clipboard_image_on_macos(monkeypatch):
