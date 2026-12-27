@@ -1585,9 +1585,12 @@ class Interactive:
         """What ↑ brings back of a sent message: pasted text whole, an image file by its path (it attaches again);
         a clipboard image, which nothing can bring back, is left out."""
         text = self.expand_pastes(text)
+        clipboard = {f"[Image #{n}]" for n in self.images if n not in self.image_paths}
+        if clipboard:
+            text = re.sub(r"(\[Image #\d+\]) ?", lambda m: "" if m[1] in clipboard else m[0], text)
         for n, path in self.image_paths.items():
             text = text.replace(f"[Image #{n}]", shlex.quote(path))
-        return re.sub(r"\[Image #\d+\] ?", "", text)
+        return text
 
     def paste_image(self) -> str | None:
         data = inputs.clipboard_image()

@@ -48,6 +48,16 @@ def test_pasted_text_and_images_become_placeholders_that_expand_when_sent(tmp_pa
     assert labels[0].startswith("[Image #1] shot.png")
 
 
+def test_history_preserves_literal_image_labels_and_omits_only_clipboard_images(tmp_path):
+    app = ui.Interactive(session.create(tmp_path, interactive=True), tmp_path, pt_output=DummyOutput())
+    text = "record [Image #12] under notes"
+    assert app.for_history(text) == text
+    app.images[1] = ("clipboard", PNG)
+    app.images[2] = ("shot.png", PNG)
+    app.image_paths[2] = "shot.png"
+    assert app.for_history("[Image #1] [Image #2] " + text) == "shot.png " + text
+
+
 def test_clipboard_image_on_macos(monkeypatch):
     def fake_run(args, **kw):
         if args[0] == "osascript" and "PNGf" in args[2]:
