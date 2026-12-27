@@ -423,6 +423,26 @@ def test_switching_conversations_and_reloading_restores_authoritative_queue(page
     assert page.eval("document.querySelector('#outbox .queue-body').textContent") == text
 
 
+@pytest.mark.parametrize("switch, newer", [(False, ""), (True, ""), (True, "newer draft")])
+def test_a_failed_shell_command_returns_only_to_its_own_chat(page, tmp_path, switch, newer):
+    session.set_trust(tmp_path, True)
+    first, other = [page.eval("api('/api/sessions', {}).then(made => made.id)") for _ in range(2)]
+    page.eval(f"openSession('{first}').then(() => true)")
+    page.eval("window.originalApi = api; api = (path, body) => path.endsWith('/shell') "
+              "? new Promise((resolve, reject) => window.failShell = reject) : originalApi(path, body)")
+    page.eval("setInput('!!echo fixture'); grow(); window.sent = send(); void 0")
+    page.wait_for("Boolean(window.failShell) && !input.value")
+    if newer:
+        page.eval(f"setInput('{newer}'); grow()")
+    if switch:
+        page.eval(f"openSession('{other}').then(() => true)")
+    page.eval("failShell(Error('Not started')); sent.then(() => true)")
+    assert page.eval("input.value") == ("" if switch else "!!echo fixture")
+    assert page.eval("saveDrafts(); freehandStorage.flush()")
+    saved = json.loads(workbench_state.read()["freehand.drafts"])
+    assert saved[first] == (newer or "!!echo fixture") and other not in saved
+
+
 def reload_session(page, sid):
     start = page.eval("performance.timeOrigin")
     page.call("Page.reload")
