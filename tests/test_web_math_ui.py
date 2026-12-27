@@ -116,6 +116,20 @@ def test_long_block_copies_only_its_source_from_either_end(page):
     assert page.eval("copiedText") == body
 
 
+def test_lower_copy_measures_the_visible_markdown_view(page):
+    body = "# Title" + "\n" * 40 + "End"
+    show(page, "```md\n" + body + "\n```")
+    lower = "log.querySelector('.code > [data-copy]')"
+    click(page, '[data-md-view=source]')
+    page.wait_for(f"{lower}?.title === 'Copy Markdown'")
+    click(page, '[data-md-view=preview]')
+    page.wait_for(f"!{lower}")
+    updated = "```md\n" + body + "\n\n- item" * 40 + "\n```"
+    page.eval(f"renderMarkdown(log.firstChild, {json.dumps(updated)})")
+    page.wait_for(f"{lower}?.title === 'Copy Markdown'")
+    assert page.eval("log.querySelectorAll('.code > [data-copy]').length") == 1
+
+
 def test_lower_copy_follows_wrap_and_streamed_content(page):
     page.set_viewport(390, 740)
     source = "print(42) " * 180

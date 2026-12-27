@@ -325,8 +325,9 @@ class ScreenLog:
     def to_mark(self, step: int) -> bool:
         """Scroll to the start of your message before (*step* -1) or after (+1) the one at the top of the pane; past
         the last one, to the newest output. False when there is none that way."""
+        marks = sorted(self.marks())    # before self.lock: LogConsole takes its own lock first, then this one
         with self.lock:
-            marks, top = sorted(self.marks()), self.top           # the pane's first line, as last drawn
+            top = self.top              # the pane's first line, as last drawn
         ahead = [m for m in marks if m < top] if step < 0 else [m for m in marks if m > top]
         if not ahead:
             if step > 0 and self.offset:
@@ -593,14 +594,29 @@ class LogControl(UIControl):
         elif kind == MouseEventType.SCROLL_DOWN:
             self.log.scroll(-3)
         elif kind == MouseEventType.MOUSE_DOWN and mouse_event.button == MouseButton.LEFT:
-            self.log.press(at.y, at.x)
+            self.log.press(at.y, self._cell(at))
         elif kind == MouseEventType.MOUSE_MOVE and mouse_event.button == MouseButton.LEFT:
-            self.log.drag(at.y, at.x)
-        elif kind == MouseEventType.MOUSE_UP:
+            self.log.drag(at.y, self._cell(at))
+        elif kind == MouseEventType.MOUSE_UP and mouse_event.button not in (MouseButton.RIGHT, MouseButton.MIDDLE):
+            cell = self._cell(at)
+            with self.log.lock:
+                moved = (self.log.sel is not None and not self.log.word
+                         and self.log.sel[1] != (self.log.top + at.y, cell))
+            if moved:                        # the release cell is part of the drag; a click on an edge scrolls not
+                self.log.drag(at.y, cell)
             self.log.release()
         else:
             return NotImplemented
         return None
+
+    def _cell(self, at: Any) -> int:
+        """The display cell *at.x* points at: prompt_toolkit reports the mouse's column as a character index into
+        the line, while the log selects by display cell, so a wide character (CJK, emoji) must be measured."""
+        with self.log.lock:
+            n = self.log.top + at.y
+            if not 0 <= n < len(self.log.lines):
+                return at.x
+            return get_cwidth(self.log.plain(n)[:at.x])
 
     def is_focusable(self) -> bool:
         return False
@@ -1620,19 +1636,43 @@ def wrap(text: str, width: int) -> list[str]:
     return lines + [line] if line or not lines else lines
 
 
+def tab_line(names: list[str], at: int, width: int) -> Fragments:
+    """The lists a picker moves between: the one in view on a band, and as many of its neighbours as fit, with a
+    mark at an edge that hides more."""
+    room = max(width - 6, 8)
+    cells = [f" {fit(name, room - 2)} " for name in names]
+    lo = hi = at
+    used = get_cwidth(cells[at])
+    while True:
+        more = [i for i in (hi + 1, lo - 1) if 0 <= i < len(cells) and used + get_cwidth(cells[i]) + 1 <= room]
+        if not more:
+            break
+        used += get_cwidth(cells[more[0]]) + 1
+        lo, hi = min(lo, more[0]), max(hi, more[0])
+    out: Fragments = [("class:dim", " ‹ " if lo else "   ")]
+    for i in range(lo, hi + 1):
+        out += [("class:suggest.selected class:band" if i == at else "class:dim", cells[i]), ("", " ")]
+    return out + [("class:dim", "›" if hi < len(cells) - 1 else ""), ("", "\n")]
+
+
 def picker_body(title: str, rows: list[tuple[str, str]], shown: list[int], at: int, width: int, *,
-                subtitle: str = "", hint: str = "", height: int | None = None) -> Fragments:
+                subtitle: str = "", hint: str = "", height: int | None = None,
+                tabs: tuple[list[str], int | None, str] | None = None, empty: str = "") -> Fragments:
     """What a picker draws: the question, what it is about, the rows (the chosen one marked, in the accent, on a
     band) and the keys. A short list is read whole: its labels wrap, and details that do not fit beside them (or
     would sit far from a short label) go under them. A long list keeps a row each and cuts what does not fit.
-    Widths are in terminal cells, so rows with CJK or emoji in them line up with the rest."""
+    Widths are in terminal cells, so rows with CJK or emoji in them line up with the rest. *tabs* (names, the one
+    in view or None while every list is searched, what to say then) go on a line of their own under the question."""
     out: Fragments = [("class:title", f" {fit(title, max(width - 2, 8))}\n")]
+    if tabs:
+        out += tab_line(tabs[0], tabs[1], width) if tabs[1] is not None else [("class:dim", f"   {tabs[2]}\n")]
     for para in subtitle.splitlines():
         for line in wrap(para.strip(), max(width - 2, 8)):
             out.append(("class:dim", f" {line}\n"))
     out.append(("", "\n"))
+    nothing = f"   {empty or 'nothing matches'}\n"
     if not shown:
-        out.append(("class:dim", "   nothing matches\n"))
+        out.append(("class:dim", nothing))
     pos = shown.index(at) if at in shown else 0
     start = max(0, min(pos - PICKER_ROWS // 2, len(shown) - PICKER_ROWS))
     room = max(width - 4, 12)                                 # after the mark, and a cell free at the right edge
@@ -1666,7 +1706,11 @@ def picker_body(title: str, rows: list[tuple[str, str]], shown: list[int], at: i
     if height is not None and sum(text.count("\n") for _, text in out) + 1 > height:
         # A compact page keeps the selected choice and cancel key visible even in a split terminal.
         out = [("class:title", f" {fit(title, max(width - 2, 1))}\n")]
-        if subtitle and height >= 6:
+        if tabs and height >= 6:                             # which list this is matters more than what it is for
+            names, tab, across = tabs
+            where = across if tab is None else f"{names[tab]} ({tab + 1}/{len(names)})"
+            out.append(("class:dim", " " + fit(where, max(width - 2, 1)) + "\n"))
+        elif subtitle and height >= 6:
             out.append(("class:dim", " " + fit(" ".join(subtitle.split()), max(width - 2, 1)) + "\n"))
         count = max(1, height - len(out) - 2)
         start = max(0, min(pos - count // 2, len(shown) - count))
@@ -1676,7 +1720,7 @@ def picker_body(title: str, rows: list[tuple[str, str]], shown: list[int], at: i
                     ("class:suggest.selected" if selected else "class:suggest",
                      fit(rows[i][0], max(width - 4, 1))), ("", "\n")]
         if not shown:
-            out.append(("class:dim", "   nothing matches\n"))
+            out.append(("class:dim", nothing))
         out.append(("class:dim", f" {pos + 1 if shown else 0} of {len(shown)}\n"))
         out.append(("class:dim", " " + fit(hint, max(width - 2, 1))))
     return out
@@ -1708,36 +1752,79 @@ def _columns(app: Application[Any]) -> int:
         return 80
 
 
-def select(title: str, rows: list[tuple[str, str]], *, style: Any, subtitle: str = "", initial: int = 0,
+def select(title: str, rows: list[tuple[str, str]], *, style: Any, subtitle: str | list[str] = "", initial: int = 0,
            filterable: bool = True, input: Any = None, output: Any = None, log: ScreenLog | None = None,
-           typed: tuple[str, str] | None = None, actions: dict[str, str] | None = None, keys: str = "") -> Any:
+           typed: tuple[str, str] | None = None, actions: dict[str, str] | None = None, keys: str = "",
+           tabs: list[str] | None = None, tab_of: list[int] | None = None, tab: int = 0, across: str = "",
+           empty: str = "") -> Any:
     """An arrow-key list: ↑/↓ move, Enter picks, Esc cancels, typing filters. Returns the picked row's index.
     *typed* ("Use “{}”", detail): what was typed is offered as a row of its own when no label is exactly it, and
     returned as a str when picked. *actions* {key: name}: a key that ends the question with (name, index of the
-    row it was on, or None); *keys* says them in the hint."""
-    state = {"at": max(0, min(initial, len(rows) - 1)), "filter": ""}
+    row it was on, or None); *keys* says them in the hint.
+    *tabs*: the rows are several lists (*tab_of* says which each row is in) and one is in view at a time, starting
+    with *tab*: ←/→ or Tab move between them, so a long list elsewhere is never scrolled through. Typing searches
+    all of them at once (*across* says so) and names each row's list. *subtitle* may then be one per list and one
+    more for the search, *empty* is said of a list without rows, and a typed name comes back as (name, the list it
+    was typed in)."""
+    tabs = tabs if tabs and tab_of and len(tabs) > 1 else None
+    state: dict[str, Any] = {"at": max(0, min(initial, len(rows) - 1)), "filter": "", "tab": tab if tabs else 0}
+    left: dict[int, int] = {}                                # where each list was left, to come back to
     extra = len(rows)                                        # the index of the typed row
+
+    def here(i: int) -> bool:
+        return not tabs or tab_of[i] == state["tab"]
 
     def offered() -> bool:
         q = state["filter"].strip()
-        return bool(typed and q and q not in [label for label, _ in rows])
+        return bool(typed and q and q not in [label for i, (label, _) in enumerate(rows) if here(i)])
 
     def every() -> list[tuple[str, str]]:
-        return rows + [(typed[0].format(state["filter"].strip()), typed[1])] if typed and offered() else rows
+        named = rows
+        if tabs and state["filter"]:                         # a search result says which list it is from
+            named = [(label, " · ".join(filter(None, (tabs[tab_of[i]], detail))))
+                     for i, (label, detail) in enumerate(rows)]
+        if not (typed and offered()):
+            return named
+        detail = " · ".join(filter(None, (tabs[state["tab"]] if tabs else "", typed[1])))
+        return named + [(typed[0].format(state["filter"].strip()), detail)]
 
     def shown() -> list[int]:
         q = state["filter"].lower()
-        found = [i for i, (label, detail) in enumerate(rows) if q in label.lower() or q in detail.lower()]
+        if tabs and not q:
+            found = [i for i in range(len(rows)) if here(i)]
+        else:
+            found = [i for i, (label, detail) in enumerate(rows) if q in label.lower() or q in detail.lower()
+                     or (tabs and q in tabs[tab_of[i]].lower())]
         return found + [extra] if offered() else found
 
     def body() -> Fragments:
         hint = "↑↓ move · enter select · esc cancel" + (f" · {keys}" if keys else "")
         if filterable:
-            hint += f" · filter: {state['filter']}" if state["filter"] else " · type to filter"
-        return picker_body(title, every(), shown(), int(state["at"]), _columns(app), subtitle=subtitle, hint=hint,
-                           height=max(4, _rows(app) - (2 if log is not None else 0)))
+            hint += (f" · filter: {state['filter']}" if state["filter"]
+                     else " · type to search all" if tabs else " · type to filter")
+        about = subtitle
+        if not isinstance(subtitle, str):                    # one a list, and one more for a search of them all
+            searching = state["filter"] and len(subtitle) > len(tabs or ())
+            about = subtitle[-1] if searching else subtitle[state["tab"]] if subtitle else ""
+        return picker_body(title, every(), shown(), int(state["at"]), _columns(app), subtitle=about, hint=hint,
+                           height=max(4, _rows(app) - (2 if log is not None else 0)), empty=empty,
+                           tabs=(tabs, None if state["filter"] else state["tab"], across) if tabs else None)
 
     kb = KeyBindings()
+
+    def turn(step: int) -> None:
+        if not state["filter"]:
+            left[state["tab"]] = state["at"]
+        state["filter"] = ""                                 # the search was of every list; this is one of them
+        state["tab"] = (state["tab"] + step) % len(tabs)
+        idx = shown()
+        state["at"] = left.get(state["tab"], idx[0] if idx else 0)
+
+    if tabs:
+        kb.add("right")(lambda e: turn(1))
+        kb.add("tab")(lambda e: turn(1))
+        kb.add("left")(lambda e: turn(-1))
+        kb.add("s-tab")(lambda e: turn(-1))
 
     def move(step: int) -> None:
         idx = shown()
@@ -1756,7 +1843,8 @@ def select(title: str, rows: list[tuple[str, str]], *, style: Any, subtitle: str
     def _(event: Any) -> None:
         idx = shown()
         at = state["at"] if state["at"] in idx else (idx[0] if idx else None)
-        event.app.exit(result=state["filter"].strip() if at == extra and offered() else at)
+        name = state["filter"].strip()
+        event.app.exit(result=((name, state["tab"]) if tabs else name) if at == extra and offered() else at)
 
     for key, name in (actions or {}).items():
         def act(event: Any, name: str = name) -> None:
@@ -1776,6 +1864,9 @@ def select(title: str, rows: list[tuple[str, str]], *, style: Any, subtitle: str
     @kb.add("backspace")
     def _(event: Any) -> None:
         state["filter"] = state["filter"][:-1]
+        idx = shown()
+        if idx and state["at"] not in idx:                   # back in one list after a search of all of them
+            state["at"] = left.get(state["tab"], idx[0]) if not state["filter"] else idx[0]
 
     if filterable:
         @kb.add(Keys.Any)
