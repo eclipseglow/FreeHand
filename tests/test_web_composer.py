@@ -641,8 +641,10 @@ def test_withdrawal_during_navigation_restores_the_original_conversation_draft(p
 
 
 @pytest.mark.parametrize("literal, switch", [(" /new", False), (" /model", False), (" /new", True)])
-def test_failed_literal_slash_message_retries_as_text(page, literal, switch):
-    first = timeline.long_session(1)
+@pytest.mark.parametrize("recall", [False, True], ids=["direct", "history"])
+def test_failed_literal_slash_message_retries_as_text(page, literal, switch, recall):
+    # Session messages come before browser history, where the failed attempt is stored.
+    first = timeline.long_session(0 if recall else 1)
     other = timeline.long_session(2) if switch else None
     page.eval(f"openSession('{first}').then(() => true)")
     page.eval("window.originalApi = api; window.requests = []; api = async (path, body) => { "
@@ -661,6 +663,11 @@ def test_failed_literal_slash_message_retries_as_text(page, literal, switch):
         page.eval(f"openSession('{first}').then(() => true)")
     assert page.eval("input.value") == literal
     page.eval("input.focus()")
+    if recall:
+        page.eval("input.setSelectionRange(0, 0)")
+        ui.key(page, "ArrowUp")
+        assert page.eval("backlog.at") == 0
+        assert page.eval("input.value") == literal
     ui.key(page, "Enter")
     page.wait_for("requests.length === 2")
     assert page.eval("requests") == [literal.strip()] * 2

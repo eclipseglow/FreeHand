@@ -4940,7 +4940,7 @@ async function send(mode = "steer") {
   // A leading space can make a slash command literal. Keep the original input for retries.
   const submitted = input.value, text = submitted.trim();
   if (!text && !view.images.length && !view.files.length) return;
-  if (text) rememberSent(text);
+  if (text) rememberSent(submitted);
   backlog.at = -1;
   notice("");
   hidePopup();
