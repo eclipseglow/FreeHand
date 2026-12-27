@@ -125,6 +125,34 @@ def test_a_first_message_shows_it_is_on_its_way_and_says_when_it_was_not_sent(pa
     assert page.eval("draftKey()") == written
 
 
+@pytest.mark.parametrize("prefix", ["!", "!!"])
+def test_a_second_enter_does_not_start_another_session_for_a_shell_command(page, tmp_path, prefix):
+    session.set_trust(tmp_path, True)
+    page.eval(HOLD % "path === '/api/sessions' && body")
+    page.eval("window.delayed = api; window.commands = []; api = async (path, body) => { "
+              "if (!path.endsWith('/shell')) return delayed(path, body); commands.push(body); "
+              "await new Promise(go => window.finishShell = go); }")
+    page.eval(f"setInput('{prefix}echo local'); grow(); window.both = Promise.all([send(), send()]); void 0")
+    page.wait_for("held.length > 0")
+    starts = page.eval("held.length")
+    page.eval("release()")
+    page.wait_for("Boolean(window.finishShell)")
+    assert starts == 1
+    assert not page.eval("view.sending")  # The command itself can run for a long time.
+    page.eval("finishShell(); both.then(() => true)")
+    assert page.eval("commands") == [{"command": "echo local", "share": prefix == "!"}]
+    assert page.eval("input.value") == ""
+
+
+def test_failed_shell_session_creation_releases_the_send_guard(page):
+    page.eval("window.originalApi = api; api = async (path, body) => { "
+              "if (path === '/api/sessions' && body) throw Error('Not created'); "
+              "return originalApi(path, body); }")
+    page.eval("setInput('!echo local'); grow(); send().then(() => true)")
+    assert page.eval("!view.sending && !view.session && input.value === '!echo local'")
+    assert "Not created" in page.eval("$('notice').textContent")
+
+
 def test_a_message_does_not_go_to_the_project_before_when_the_chosen_one_does_not_open(page, tmp_path):
     missing = str(tmp_path.resolve() / "not-there")
     before = page.eval("view.cwd")
