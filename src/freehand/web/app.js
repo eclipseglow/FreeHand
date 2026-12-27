@@ -4111,23 +4111,27 @@ function saveDrafts() {
     saveAttachments("freehand.draftFiles", draftFiles);
   } catch { /* full or private */ }
 }
-function syncAttachments(name, before, stored) {
+const attachmentsToRefresh = { "freehand.draftImages": new Set(), "freehand.draftFiles": new Set() };
+function applyAttachments(name, key, list) {
   const all = name === "freehand.draftImages" ? draftImages : draftFiles;
   const saved = attachmentsSaved[name];
+  // A slow read still owns its arrays, and a local edit may be waiting for the save timer.
+  if (attachmentReads.some((r) => r.key === key && !r.error) || !sameAttachments(all[key], saved[key])) return;
+  if (list?.length) {
+    if (all === draftImages) restoreImageURLs(list);
+    all[key] = list;
+    saved[key] = list.map((item) => ({ ...item }));  // a later save here must not write it back
+  } else {
+    delete all[key];
+    delete saved[key];
+  }
+}
+function syncAttachments(name, before, stored) {
   // Only apply changes from this event. Large images can be saved on the server but absent from localStorage.
   for (const key of Object.keys({ ...before, ...stored })) {
-    if (key === draftKey() || sameAttachments(before[key], stored[key])) continue;
-    // A slow read still owns its arrays, and a local edit may be waiting for the save timer.
-    if (attachmentReads.some((r) => r.key === key && !r.error) || !sameAttachments(all[key], saved[key])) continue;
-    const list = stored[key];
-    if (list?.length) {
-      if (all === draftImages) restoreImageURLs(list);
-      all[key] = list;
-      saved[key] = list.map((item) => ({ ...item }));  // a later save here must not write it back
-    } else {
-      delete all[key];
-      delete saved[key];
-    }
+    if (sameAttachments(before[key], stored[key])) continue;
+    if (key === draftKey()) attachmentsToRefresh[name].add(key);
+    else applyAttachments(name, key, stored[key]);
   }
 }
 addEventListener("storage", (event) => {               // edits in another tab: known here, for a switch to it
@@ -4178,6 +4182,10 @@ function bringDraft() {
   if (draftsToRefresh.delete(key) && !draftsTouched.has(key)) {
     const stored = recall("freehand.drafts", drafts);
     if (stored[key]) drafts[key] = stored[key]; else delete drafts[key];
+  }
+  // Attachments can change without a text edit. Read only the changed lists, not a stale event snapshot.
+  for (const [name, keys] of Object.entries(attachmentsToRefresh)) {
+    if (keys.delete(key)) applyAttachments(name, key, recall(name, {})[key]);
   }
   backlog.at = -1;
   input.value = drafts[key] || "";
