@@ -4937,7 +4937,8 @@ async function send(mode = "steer") {
     notice("Some attachments could not be added. Remove or reattach the failed files before sending.");
     return;
   }
-  const text = input.value.trim();
+  // A leading space can make a slash command literal. Keep the original input for retries.
+  const submitted = input.value, text = submitted.trim();
   if (!text && !view.images.length && !view.files.length) return;
   if (text) rememberSent(text);
   backlog.at = -1;
@@ -4978,7 +4979,7 @@ async function send(mode = "steer") {
       }
     } catch (error) { notice(error.message); return; }
     finally { view.sending = false; }
-    if (input.value.trim() !== text || imageBudget() !== budget || attachmentReads.some(r => r.key === draftKey())) {
+    if (input.value !== submitted || imageBudget() !== budget || attachmentReads.some(r => r.key === draftKey())) {
       return;
     }
   }
@@ -4991,7 +4992,7 @@ async function send(mode = "steer") {
     if (draftKey() === key) {
       view.images.unshift(...images);
       view.files.unshift(...files);
-      if (text) putInInput(text);
+      if (text) putInInput(submitted);
       drawThumbs();
       return;
     }
@@ -4999,7 +5000,7 @@ async function send(mode = "steer") {
     // where it was written, and the page says so: a new conversation's draft shows nowhere else, and the message
     // looked lost.
     if (text) {
-      drafts[key] = text + (drafts[key] ? "\n\n" + drafts[key] : "");
+      drafts[key] = submitted + (drafts[key] ? "\n\n" + drafts[key] : "");
       draftsTouched.add(key);
     }
     if (images.length) (draftImages[key] ||= []).unshift(...images);
