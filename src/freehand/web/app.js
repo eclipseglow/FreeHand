@@ -4079,6 +4079,7 @@ for (const images of Object.values(draftImages)) restoreImageURLs(images);
 const draftKey = () => view.session || `new:${place() || ""}`;
 let draftTimer = 0;
 let draftReady = false;
+const draftsToRefresh = new Set();
 const draftsTouched = new Set();                      // only these are this tab's to write: another tab has its own
 // The same for attachments. Their lists change in place, and a file's preview is added to it later, so what tells is a
 // copy of them as this tab last loaded or saved them.
@@ -4136,11 +4137,13 @@ addEventListener("storage", (event) => {               // edits in another tab: 
     if (event.key !== "freehand.drafts") {
       syncAttachments(event.key, JSON.parse(event.oldValue || "{}"), stored);
     } else {
+      const active = draftKey();
+      if (stored[active] !== JSON.parse(event.oldValue || "{}")[active]) draftsToRefresh.add(active);
       for (const key of Object.keys(drafts)) {
-        if (!(key in stored) && !draftsTouched.has(key)) delete drafts[key];
+        if (!(key in stored) && !draftsTouched.has(key) && key !== active) delete drafts[key];
       }
       for (const [key, text] of Object.entries(stored)) {
-        if (!draftsTouched.has(key) && key !== draftKey()) drafts[key] = text;
+        if (!draftsTouched.has(key) && key !== active) drafts[key] = text;
       }
     }
     if (view.overview) drawSessions();               // a pen may have come or gone
@@ -4170,6 +4173,12 @@ function bringDraft() {
   draftReady = true;
   hidePopup();
   const key = draftKey();
+  // Storage events leave the active composer alone. Pick up its saved text on the next visit,
+  // unless this tab has an edit still waiting for the save timer.
+  if (draftsToRefresh.delete(key) && !draftsTouched.has(key)) {
+    const stored = recall("freehand.drafts", drafts);
+    if (stored[key]) drafts[key] = stored[key]; else delete drafts[key];
+  }
   backlog.at = -1;
   input.value = drafts[key] || "";
   view.images = draftImages[key] || [];

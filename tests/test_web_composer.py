@@ -404,6 +404,27 @@ def test_pending_message_stays_below_streaming_work_and_expands_full_text(page, 
     assert page.eval("!originalWaiting.querySelector('.queue-body').checkVisibility()")
 
 
+@pytest.mark.parametrize("remote, local", [("edited", None), ("", None), ("edited", "typing here")])
+def test_reopening_a_chat_picks_up_another_tabs_draft_without_replacing_input(page, remote, local):
+    first, second = timeline.long_session(1), timeline.long_session(2)
+    page.eval(f"openSession('{first}').then(() => true)")
+    assert page.eval("setInput('initial'); grow(); saveDrafts(); freehandStorage.flush()")
+    page.call("Runtime.evaluate", {"expression": f"window.other = open('/#{first}'); void 0", "userGesture": True})
+    page.wait_for("other.document.querySelector('#input')?.value === 'initial'")
+    if local:
+        page.eval(f"setInput({json.dumps(local)}); grow(); clearTimeout(draftTimer)")
+    assert page.eval(f"other.setInput({json.dumps(remote)}); other.grow(); other.saveDrafts(); "
+                     "other.freehandStorage.flush()")
+    page.wait_for(f"(JSON.parse(localStorage.getItem('freehand.drafts'))['{first}'] || '') === {json.dumps(remote)}")
+    assert page.eval("input.value") == (local or "initial")
+    page.eval("other.close()")
+    page.eval(f"openSession('{second}').then(() => true)")
+    page.eval(f"openSession('{first}').then(() => true)")
+    assert page.eval("input.value") == (local or remote)
+    assert page.eval("saveDrafts(); freehandStorage.flush()")
+    assert json.loads(workbench_state.read()["freehand.drafts"]).get(first, "") == (local or remote)
+
+
 def test_switching_conversations_and_reloading_restores_authoritative_queue(page, queued_session):
     controller = queued_session
     text = "Keep waiting\nThis full message must survive navigation."
