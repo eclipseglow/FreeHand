@@ -37,6 +37,37 @@ def test_the_terminal_moves_its_cursor_erases_and_overwrites_as_a_shell_expects(
     assert screen("abc\x1b[1G\x1b[2@") == "  abc"                                # insert blanks
 
 
+def test_style_changes_keep_the_last_character_and_wrap_only_when_more_text_arrives():
+    for style in ("", "\x1b[m", "\x1b[0m", "\x1b[1m", "\x1b[31m\x1b[0m"):
+        assert screen("abcd" + style + "Z", cols=4) == "abcd\nZ"
+    then = "(s.write('1mZ'), [s.text(), s.lines[1][0].attr.fg, s.lines[0][3].attr.fg])"
+    assert screen("abcd\x1b[3", cols=4, then=then) == ["abcd\nZ", "#cd3131", None]
+    assert screen("ab漢\x1b[31mZ", cols=4) == "ab漢\nZ"
+    assert screen("1234\r\nabcd\x1b[0mZ", cols=4, rows=2, then="s.text(true)") == "1234\nabcd\nZ"
+
+
+def test_queries_and_input_modes_at_the_margin_do_not_move_the_cursor_or_cancel_the_wrap():
+    result = run(r"""(() => {
+      const replies = [], s = new FreehandTerminal.Screen(2, 4, r => replies.push(r));
+      s.write('abcd\x1b[31m\x1b[6n\x1b[5n\x1b[c\x1b[?1;25;2004h\x1b[?25l');
+      const before = s.text();
+      s.write('Z');
+      return [replies, before, s.text(), s.cursorVisible, s.appCursor, s.bracketedPaste];
+    })()""", "terminal.js")
+    assert result == [["\x1b[1;4R", "\x1b[0n", "\x1b[?1;2c"], "abcd", "abcd\nZ", False, True, True]
+
+
+def test_cursor_movement_and_erasure_still_cancel_a_pending_wrap_after_a_style_change():
+    edge = "abcd\x1b[31m"
+    assert screen(edge + "\x1bEZ", cols=4) == "abcd\nZ"
+    assert screen(edge + "\x1bDZ", cols=4) == "abcd\n   Z"
+    assert screen(edge + "\x1bMZ", cols=4) == "   Z\nabcd"
+    assert screen(edge + "\tZ", cols=4) == "abcZ"
+    assert screen(edge + "\rZ", cols=4) == "Zbcd"
+    assert screen(edge + "\x1b[2GZ", cols=4) == "aZcd"
+    assert screen(edge + "\x1b[KZ", cols=4) == "abcZ"
+
+
 def test_colours_and_attributes_are_kept_per_cell():
     cells = screen("\x1b[1;31mR\x1b[0m\x1b[38;5;208mO\x1b[38;2;1;2;3mT\x1b[7mI",
                    then="s.lines[0].slice(0, 4).map((c) => [c.ch, c.attr.fg, c.attr.bold, c.attr.inverse])")

@@ -138,7 +138,7 @@
         case "\r": this.x = 0; this.pendingWrap = false; return;
         case "\n": case "\x0b": case "\x0c": this.pendingWrap = false; this.newline(); return;
         case "\b": if (this.x > 0) this.x--; this.pendingWrap = false; return;
-        case "\t": this.x = Math.min(this.cols - 1, (Math.floor(this.x / 8) + 1) * 8); return;
+        case "\t": this.pendingWrap = false; this.x = Math.min(this.cols - 1, (Math.floor(this.x / 8) + 1) * 8); return;
         case "\x07": case "\x00": case "\x0e": case "\x0f": return;
         default:
           if (ch < " " || ch === "\x7f") return;
@@ -151,6 +151,7 @@
       this.osc = ""; this.state = "text";
     }
     escape(ch) {
+      if (ch === "D" || ch === "E" || ch === "M") this.pendingWrap = false;
       this.state = "text";
       switch (ch) {
         case "[": this.state = "csi"; this.params = ""; return;
@@ -173,7 +174,9 @@
       const args = raw.replace(/^[?>=!]/, "").split(";").map((v) => parseInt(v, 10));
       const n = (i = 0, d = 1) => (Number.isFinite(args[i]) && args[i] > 0 ? args[i] : d);
       const line = this.lines[this.y];
-      this.pendingWrap = false;
+      // Styling, status queries and input or cursor visibility flags don't move the cursor off the margin.
+      const flags = priv && (final === "h" || final === "l") && args.every(m => m === 1 || m === 25 || m === 2004);
+      if (final !== "m" && final !== "n" && final !== "c" && !flags) this.pendingWrap = false;
       switch (final) {
         case "A": this.y = Math.max(this.y < this.top ? 0 : this.top, this.y - n()); break;
         case "B": case "e": this.y = Math.min(this.y > this.bottom ? this.rows - 1 : this.bottom, this.y + n()); break;
