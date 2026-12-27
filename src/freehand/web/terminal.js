@@ -53,7 +53,11 @@
       if (rows === this.rows && cols === this.cols) return;
       const fit = (lines) => {
         for (const line of lines) {
-          if (line.length > cols) line.length = cols;
+          if (line.length > cols) {
+            // Resizing also fits hidden rows. Never paint them with the active screen's background.
+            if (line[cols].ch === "") line[cols - 1] = blank(PLAIN);
+            line.length = cols;
+          }
           while (line.length < cols) line.push(blank(PLAIN));
         }
       };
@@ -107,6 +111,8 @@
         this.pendingWrap = false;
       }
       const line = this.lines[this.y];
+      this.splitWide(line, this.x);
+      this.splitWide(line, this.x + width);
       line[this.x] = { ch, attr: this.attr };
       if (width === 2 && this.x + 1 < this.cols) line[this.x + 1] = { ch: "", attr: this.attr };
       this.x += width;
@@ -165,13 +171,28 @@
         default:
       }
     }
+    // If an edit cuts a two-column glyph, neither half can stand on its own.
+    splitWide(line, at) {
+      if (at > 0 && line[at]?.ch === "") {
+        line[at - 1] = blank(this.bgOnly());
+        line[at] = blank(this.bgOnly());
+      }
+    }
     clear(line, from, to) {
+      this.splitWide(line, from);
+      this.splitWide(line, to);
       for (let i = from; i < to; i++) line[i] = blank(this.bgOnly());
     }
     csi(final, raw) {
       const priv = raw.startsWith("?");
       const args = raw.replace(/^[?>=!]/, "").split(";").map((v) => parseInt(v, 10));
       const n = (i = 0, d = 1) => (Number.isFinite(args[i]) && args[i] > 0 ? args[i] : d);
+      // A column shift can split a pair at the insertion point or at the far end of the shifted range.
+      if (final === "P" || final === "@") {
+        const count = Math.min(n(), this.cols - this.x);
+        this.splitWide(this.lines[this.y], this.x);
+        this.splitWide(this.lines[this.y], final === "P" ? this.x + count : this.cols - count);
+      }
       const line = this.lines[this.y];
       this.pendingWrap = false;
       switch (final) {
@@ -288,9 +309,11 @@
       const offset = lines.length - this.rows;
       return lines.map((line, r) => {
         const out = [];
+        // The continuation cell has no separate DOM node to draw a cursor on.
+        const cursorCol = line[this.x]?.ch === "" ? this.x - 1 : this.x;
         line.forEach((cell, c) => {
           if (cell.ch === "") return;
-          const cursor = this.cursorVisible && r - offset === this.y && c === this.x;
+          const cursor = this.cursorVisible && r - offset === this.y && c === cursorCol;
           const style = styleOf(cell.attr, cursor);
           const last = out[out.length - 1];
           if (last && last.style === style && !cursor && !last.cursor) last.text += cell.ch;

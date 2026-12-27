@@ -48,6 +48,39 @@ def test_wide_characters_take_two_cells_and_lines_wrap_at_the_edge():
     assert screen("中文ab", cols=5, then="[s.text(), s.x, s.y]") == ["中文a\nb", 1, 1]
 
 
+def test_overwriting_either_half_of_a_wide_character_keeps_columns_and_one_visible_cursor():
+    then = "[s.text(), s.runs()[0].filter(r => r.cursor).map(r => r.text)]"
+    assert screen("漢XYZ\rN", then=then) == ["N XYZ", [" "]]
+    assert screen("漢XYZ\x1b[2GN", then=then) == [" NXYZ", ["X"]]
+    assert screen("好漢X\x1b[2G界", then=then) == [" 界 X", [" "]]
+    assert screen("ab漢", cols=4, then=then) == ["ab漢", ["漢"]]
+    assert screen("ab漢\x1b[?25l", cols=4, then=then) == ["ab漢", []]
+    assert screen("aXYZ\rN", then=then) == ["NXYZ", ["X"]]
+
+
+def test_erasing_and_shifting_cells_cannot_split_a_wide_character():
+    for column in (1, 2):
+        data = f"漢XYZ\x1b[{column}G"
+        assert screen(data + "\x1b[X") == "  XYZ"
+        assert screen(data + "\x1b[P") == " XYZ"
+    assert screen("漢XYZ\r\x1b[1K") == "  XYZ"
+    assert screen("漢XYZ\x1b[2G\x1b[@") == "   XYZ"
+    assert screen("abc漢\r\x1b[@", cols=5) == " abc"
+    assert screen("abc漢\r\x1b[2@", cols=7) == "  abc漢"
+    assert screen("漢XY\x1b[5G\x1b[5@", cols=6) == "漢XY"
+    then = "[s.text(), s.lines[0][1].ch, s.lines[0][1].attr.bg]"
+    assert screen("漢XYZ\r\x1b[44mN", then=then) == ["N XYZ", " ", "#2472c8"]
+
+
+def test_narrowing_the_screen_clears_a_clipped_wide_character_even_in_hidden_rows():
+    data = "123456789漢"
+    assert screen(data, cols=12, then="(s.resize(4, 10), s.text())") == "123456789"
+    then = "(s.resize(2, 10), s.text(true))"
+    assert screen(data + "\r\na\r\nb", rows=2, cols=12, then=then) == "123456789\na\nb"
+    then = r"(s.resize(4, 10), s.write('\x1b[?1049l'), [s.text(), s.lines[0][9].attr.bg])"
+    assert screen(data + "\x1b[?1049h\x1b[44m", cols=12, then=then) == ["123456789", None]
+
+
 def test_full_screen_programs_get_their_alternate_screen_and_scroll_region_back():
     assert screen("shell\x1b[?1049h\x1b[2Jvim\x1b[?1049l", then="[s.text(), s.lines === s.main]") == ["shell", True]
     # a scroll region scrolls only its own lines
