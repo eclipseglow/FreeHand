@@ -6,7 +6,7 @@ import json
 import pytest
 
 import test_web_timeline as timeline
-from freehand import session
+from freehand import session, workbench_state
 
 page = timeline.page
 
@@ -114,6 +114,42 @@ def test_first_attachment_survives_reload_until_the_message_is_accepted(page, tm
     files = page.eval("view.files.map(f => [f.name, f.text])")
     assert files == ([] if stage == "accepted" else [["doc.txt", "notes"]])
     assert page.eval("view.images.map(i => i.name)") == ([] if stage == "accepted" else ["shot.png"])
+
+
+@pytest.mark.parametrize("first, replace", [("first", False), ("first", True), ("", False)])
+def test_first_send_cleanup_keeps_another_tabs_newer_draft(page, tmp_path, first, replace):
+    session.set_trust(tmp_path, True)
+    page.eval(HOLD % "false")
+    page.eval("window.delayed = api; api = (path, body) => path.endsWith('/message') "
+              "? new Promise(go => window.accept = () => go({result:'sent'})) : delayed(path, body)")
+    page.eval(f"input.value = '{first}'; grow(); attach([new File(['first'], 'first.txt', {{type:'text/plain'}})])")
+    page.wait_for("view.files.length === 1 && !pendingAttachments().length")
+    page.eval("void send()")
+    page.wait_for("Boolean(window.accept)")
+    assert page.eval("saveDrafts(); freehandStorage.flush()")
+    sid = page.eval("view.session")
+    page.call("Runtime.evaluate", {"expression": f"window.other = open('/#{sid}'); void 0", "userGesture": True})
+    page.wait_for("Boolean(other.document.querySelector('#thumbs .file button'))")
+    page.eval("other.setInput('independent follow-up'); other.grow()")
+    if replace:
+        page.eval("other.document.querySelector('#thumbs .file button').click(); "
+                  "other.attach([new File(['new'], 'new.txt', {type:'text/plain'})])")
+        page.wait_for("other.document.querySelector('#thumbs .file')?.textContent.includes('new.txt')")
+    assert page.eval("other.saveDrafts(); other.freehandStorage.flush()")
+    page.wait_for(f"JSON.parse(localStorage.getItem('freehand.drafts'))['{sid}'] === 'independent follow-up'")
+    if replace:
+        page.wait_for(f"JSON.parse(localStorage.getItem('freehand.draftFiles'))['{sid}'][0].name === 'new.txt'")
+        assert page.eval("saveDrafts(); freehandStorage.flush()")  # another save while /message is pending
+        assert json.loads(workbench_state.read()["freehand.drafts"])[sid] == "independent follow-up"
+    assert page.eval("input.value") == ""
+    page.eval("accept()")
+    page.wait_for("!view.sending")
+    assert page.eval("saveDrafts(); freehandStorage.flush()")
+    saved = workbench_state.read()
+    assert json.loads(saved["freehand.drafts"]).get(sid) == "independent follow-up"
+    files = json.loads(saved["freehand.draftFiles"]).get(sid, [])
+    assert [f["name"] for f in files] == (["new.txt"] if replace else [])
+    page.eval("other.close()")
 
 
 def test_a_word_being_composed_is_not_entered_twice_when_the_project_answers(page, other):

@@ -4089,31 +4089,40 @@ const attachmentsSaved = { "freehand.draftImages": copyAttachments(draftImages),
                            "freehand.draftFiles": copyAttachments(draftFiles) };
 const sameAttachments = (a = [], b = []) => a.length === b.length
   && a.every((item, i) => Object.keys({ ...item, ...b[i] }).every((k) => item[k] === b[i][k]));
-function saveAttachments(name, all) {
+function saveAttachments(name, all, accepted) {
   const before = attachmentsSaved[name], now = copyAttachments(all);
   const changed = Object.keys({ ...before, ...now }).filter((key) => !sameAttachments(before[key], now[key]));
   attachmentsSaved[name] = now;
   if (!changed.length) return;
   const stored = recall(name, {});
-  for (const key of changed) { if (now[key]?.length) stored[key] = now[key]; else delete stored[key]; }
+  for (const key of changed) {
+    // Do not remove attachments another tab replaced while the first send was pending.
+    if (key === accepted?.key && !sameAttachments(stored[key], before[key])) continue;
+    if (now[key]?.length) stored[key] = now[key]; else delete stored[key];
+  }
   keep(name, stored);
 }
-function saveDrafts() {
+function saveDrafts({ accepted } = {}) {
   clearTimeout(draftTimer);
   try {
+    const pending = firstSendDraft;
+    const edited = pending && draftsTouched.has(pending.key);
     const stored = JSON.parse(localStorage.getItem("freehand.drafts") || "{}");
     for (const key of draftsTouched) { if (key in drafts) stored[key] = drafts[key]; else delete stored[key]; }
     draftsTouched.clear();
     // Keep an unacknowledged first attachment in the recovery copy, not in the live composer.
-    const pending = firstSendDraft?.();
-    if (pending?.text) stored[pending.key] = [pending.text, drafts[pending.key]].filter(Boolean).join("\n\n");
+    if (pending?.text && (edited || (pending.savedKey !== pending.key && !(pending.key in stored)))) {
+      pending.savedKey = pending.key;
+      pending.savedText = [pending.text, drafts[pending.key]].filter(Boolean).join("\n\n");
+      stored[pending.key] = pending.savedText;
+    }
     const keys = Object.keys(stored);
     for (const key of keys.slice(0, Math.max(0, keys.length - 40))) delete stored[key];   // bounded
     localStorage.setItem("freehand.drafts", JSON.stringify(stored));
     const withPending = (all, items) => items?.length
       ? { ...all, [pending.key]: [...items, ...(all[pending.key] || [])] } : all;
-    saveAttachments("freehand.draftImages", withPending(draftImages, pending?.images));
-    saveAttachments("freehand.draftFiles", withPending(draftFiles, pending?.files));
+    saveAttachments("freehand.draftImages", withPending(draftImages, pending?.images), accepted);
+    saveAttachments("freehand.draftFiles", withPending(draftFiles, pending?.files), accepted);
   } catch { /* full or private */ }
 }
 function syncAttachments(name, before, stored) {
@@ -5028,8 +5037,7 @@ async function send(mode = "steer") {
   };
   if (starting && (images.length || files.length)) {
     // The draft key moves from the welcome page to the new session as soon as it opens.
-    const submittedText = input.value;
-    firstSendDraft = () => ({ key, text: submittedText, images, files });
+    firstSendDraft = { get key() { return key; }, text: input.value, images, files };
   }
   if (starting) { view.waiting.push(starting); syncOutbox(); }
   input.value = "";
@@ -5070,9 +5078,13 @@ async function send(mode = "steer") {
     if (/freehand login/.test(err.message)) connect("chatgpt");
   } finally {
     if (firstSendDraft) {
+      const accepted = firstSendDraft;
       firstSendDraft = null;
-      draftsTouched.add(key);
-      saveDrafts();                             // accepted: keep only what was typed in the meantime
+      // Only clear our own recovery text, not a newer draft from another tab.
+      if (accepted.savedKey === key && recall("freehand.drafts", {})[key] === accepted.savedText) {
+        draftsTouched.add(key);
+      }
+      saveDrafts({ accepted });
     }
     started();
     view.sending = false;
