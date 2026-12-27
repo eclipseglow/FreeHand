@@ -35,8 +35,15 @@
   const merge = (older, newer) => {
     const result = { ...older };
     for (const [key, value] of Object.entries(newer)) {
-      result[key] = dictionary.has(key) && value && typeof value === "object" && result[key]
-        ? { ...result[key], ...value } : value;
+      if (dictionary.has(key) && value && typeof value === "object" && result[key]) {
+        let previous = result[key];
+        if (key === "freehand.drafts") {
+          // Spread replaces values in place. Reinsert edits last on retry and pagehide, as in enqueue.
+          previous = { ...previous };
+          for (const name of Object.keys(value)) delete previous[name];
+        }
+        result[key] = { ...previous, ...value };
+      } else result[key] = value;
     }
     return result;
   };
