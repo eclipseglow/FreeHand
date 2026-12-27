@@ -84,6 +84,38 @@ def test_a_refresh_waiting_for_one_project_follows_the_next_choice_too(page, tmp
     assert page.eval("view.cwd") == target
 
 
+@pytest.mark.parametrize("stage", ["creating", "sending", "accepted"])
+def test_first_attachment_survives_reload_until_the_message_is_accepted(page, tmp_path, stage):
+    session.set_trust(tmp_path, True)
+    hold = "path === '/api/sessions' && body" if stage == "creating" else "false"
+    page.eval(HOLD % hold)
+    page.eval("window.delayed = api; api = (path, body) => path.endsWith('/message') "
+              "? new Promise(go => window.accept = () => go({result:'sent'})) : delayed(path, body)")
+    page.eval("input.value = 'unsent'; grow(); document.createElement('canvas').toBlob(blob => "
+              "attach([new File(['notes'], 'doc.txt', {type:'text/plain'}), "
+              "new File([blob], 'shot.png', {type:'image/png'})]))")
+    page.wait_for("view.files.length === 1 && view.images.length === 1 && !pendingAttachments().length")
+    assert page.eval("saveDrafts(); freehandStorage.flush()")
+    page.eval("void send()")
+    page.wait_for("held.length === 1" if stage == "creating" else "Boolean(window.accept)")
+    assert page.eval("[input.value, view.files.length]") == ["", 0]
+    if stage != "creating":
+        page.eval("input.value = 'follow-up'; grow()")
+    assert page.eval("saveDrafts(); freehandStorage.flush()")
+    if stage == "accepted":
+        page.eval("accept()")
+        page.wait_for("!view.sending")
+        assert page.eval("saveDrafts(); freehandStorage.flush()")
+    page.call("Page.reload")
+    ready = "document.querySelector('#log .welcome')" if stage == "creating" else "view.stream?.readyState === 1"
+    page.wait_for(f"!window.delayed && typeof view !== 'undefined' && view.overview && Boolean({ready})")
+    expected = {"creating": "unsent", "sending": "unsent\n\nfollow-up", "accepted": "follow-up"}
+    assert page.eval("input.value") == expected[stage]
+    files = page.eval("view.files.map(f => [f.name, f.text])")
+    assert files == ([] if stage == "accepted" else [["doc.txt", "notes"]])
+    assert page.eval("view.images.map(i => i.name)") == ([] if stage == "accepted" else ["shot.png"])
+
+
 def test_a_word_being_composed_is_not_entered_twice_when_the_project_answers(page, other):
     page.eval(HOLD % PROJECT)
     page.eval(f"void openFolder({json.dumps(other)})")

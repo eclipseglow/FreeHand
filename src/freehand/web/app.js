@@ -4078,6 +4078,7 @@ function restoreImageURLs(images) {
 for (const images of Object.values(draftImages)) restoreImageURLs(images);
 const draftKey = () => view.session || `new:${place() || ""}`;
 let draftTimer = 0;
+let firstSendDraft = null;
 let draftReady = false;
 const draftsTouched = new Set();                      // only these are this tab's to write: another tab has its own
 // The same for attachments. Their lists change in place, and a file's preview is added to it later, so what tells is a
@@ -4103,11 +4104,16 @@ function saveDrafts() {
     const stored = JSON.parse(localStorage.getItem("freehand.drafts") || "{}");
     for (const key of draftsTouched) { if (key in drafts) stored[key] = drafts[key]; else delete stored[key]; }
     draftsTouched.clear();
+    // Keep an unacknowledged first attachment in the recovery copy, not in the live composer.
+    const pending = firstSendDraft?.();
+    if (pending?.text) stored[pending.key] = [pending.text, drafts[pending.key]].filter(Boolean).join("\n\n");
     const keys = Object.keys(stored);
     for (const key of keys.slice(0, Math.max(0, keys.length - 40))) delete stored[key];   // bounded
     localStorage.setItem("freehand.drafts", JSON.stringify(stored));
-    saveAttachments("freehand.draftImages", draftImages);
-    saveAttachments("freehand.draftFiles", draftFiles);
+    const withPending = (all, items) => items?.length
+      ? { ...all, [pending.key]: [...items, ...(all[pending.key] || [])] } : all;
+    saveAttachments("freehand.draftImages", withPending(draftImages, pending?.images));
+    saveAttachments("freehand.draftFiles", withPending(draftFiles, pending?.files));
   } catch { /* full or private */ }
 }
 function syncAttachments(name, before, stored) {
@@ -4988,6 +4994,7 @@ async function send(mode = "steer") {
   const images = view.images, files = view.files;
   let key = draftKey();
   const giveBack = () => {
+    firstSendDraft = null;                         // the regular draft will own the attachments again
     if (draftKey() === key) {
       view.images.unshift(...images);
       view.files.unshift(...files);
@@ -5019,6 +5026,11 @@ async function send(mode = "steer") {
     starting.remove();
     syncOutbox();
   };
+  if (starting && (images.length || files.length)) {
+    // The draft key moves from the welcome page to the new session as soon as it opens.
+    const submittedText = input.value;
+    firstSendDraft = () => ({ key, text: submittedText, images, files });
+  }
   if (starting) { view.waiting.push(starting); syncOutbox(); }
   input.value = "";
   view.images = [];
@@ -5057,6 +5069,11 @@ async function send(mode = "steer") {
     notice(err.message);
     if (/freehand login/.test(err.message)) connect("chatgpt");
   } finally {
+    if (firstSendDraft) {
+      firstSendDraft = null;
+      draftsTouched.add(key);
+      saveDrafts();                             // accepted: keep only what was typed in the meantime
+    }
     started();
     view.sending = false;
   }
