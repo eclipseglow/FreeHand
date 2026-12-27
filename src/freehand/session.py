@@ -249,11 +249,19 @@ def sync_connection(data: dict[str, Any]) -> None:
         profiles[cid]["config"] = {k: data[k] for k in CONNECTION_SETTINGS if k in data}
 
 
-def model_efforts(config: dict[str, Any], model: str | None = None) -> list[str]:
+def synced_efforts() -> dict[str, dict[str, str]]:
+    """The levels a catalog sync stored. Reading them parses all of models.json, megabytes once the catalog is
+    synced: who asks about many models reads them once and hands them to model_efforts."""
+    return modelmetadata.clean_efforts(models_cache().get("efforts"))
+
+
+def model_efforts(config: dict[str, Any], model: str | None = None, *,
+                  synced: dict[str, dict[str, str]] | None = None) -> list[str]:
     """The reasoning efforts to offer for *model* (default: the config's) at the config's service: those the service
-    publishes, [] when it cannot be set, and every level but "none" when nothing is known (a gateway, say)."""
+    publishes, [] when it cannot be set, and every level but "none" when nothing is known (a gateway, say).
+    *synced* is synced_efforts() read beforehand."""
     name = str(model if model is not None else config.get("model") or "")
-    cached = modelmetadata.clean_efforts(models_cache().get("efforts"))
+    cached = synced_efforts() if synced is None else synced
     found = modelmetadata.efforts([cached, modelmetadata.bundled_efforts()], config.get("api_base"), name)
     levels = list(modelmetadata.DEFAULT_EFFORTS) if found is None else found
     if supports_persistent({**config, "model": name}):
@@ -493,14 +501,17 @@ def credentials_problem(cfg: dict[str, Any]) -> str | None:
         return None                         # (only OpenAI's own address gets the sign-in: agent.plan_signs)
     if mode in ("auto", "api_key") and providers.api_key(env):
         return None
+    # A custom setting is user input, not necessarily a variable name. Show only the documented defaults.
     if name == providers.ANTHROPIC:
-        return (f"No Anthropic API key. Save one with `freehand login anthropic`, or set {env}.\n"
+        hint = "ANTHROPIC_API_KEY" if env == "ANTHROPIC_API_KEY" else "the configured key variable"
+        return (f"No Anthropic API key. Save one with `freehand login anthropic`, or set {hint}.\n"
                 "(Claude subscriptions cannot be used; Claude models need an API key.)")
     if mode == "chatgpt":
         return "Not signed in with ChatGPT. Run `freehand login`."
+    hint = "OPENAI_API_KEY" if env == "OPENAI_API_KEY" else "the configured key variable"
     return ("Not signed in. One of these sets Freehand up:\n"
             "  freehand login             sign in with ChatGPT (uses your Plus or Pro plan)\n"
-            f"  freehand login openai      save an OpenAI API key (or set {env})\n"
+            f"  freehand login openai      save an OpenAI API key (or set {hint})\n"
             "  freehand login anthropic   save an Anthropic API key and use Claude models")
 
 
@@ -728,7 +739,8 @@ def new_config(cwd: Path, *, interactive: bool, overrides: dict[str, Any] | None
     model = str((overrides or {}).get("model") or config.get("model") or "")
     config.update(model_changes(config, model))
     config.update(overrides or {})
-    config.setdefault("context_window", context_window(str(config["model"])) if config.get("model") else None)
+    if "context_window" not in config:              # setdefault would read the model catalogue to offer a value
+        config["context_window"] = context_window(str(config["model"])) if config.get("model") else None
     if config.get("reasoning_effort") != "persistent":
         config["reasoning_effort"] = fit_effort(config.get("reasoning_effort"), model_efforts(config))
     # Last, once the address is settled: the provider's own key only goes to the provider's own address.
@@ -852,9 +864,13 @@ def all_sessions() -> list[dict[str, Any]]:
                   reverse=True)
 
 
-def find(prefix: str) -> Path | None:
+def matching_sessions(prefix: str) -> list[Path]:
     root = sessions_dir()
-    matches = [d for d in root.iterdir() if d.is_dir() and d.name.startswith(prefix)] if root.is_dir() else []
+    return [d for d in root.iterdir() if d.is_dir() and d.name.startswith(prefix)] if root.is_dir() else []
+
+
+def find(prefix: str) -> Path | None:
+    matches = matching_sessions(prefix)
     return matches[0] if len(matches) == 1 else None
 
 
@@ -1158,10 +1174,11 @@ def project_key(cwd: Path) -> str:
     return str(git_root(cwd.resolve()) or cwd.resolve())
 
 
-def trust(cwd: Path) -> bool | None:
-    """True or False once the person has said whether they trust this folder (`projects` in config.json), else None."""
+def trust(cwd: Path, key: str | None = None) -> bool | None:
+    """True or False once the person has said whether they trust this folder (`projects` in config.json), else None.
+    `key` is project_key(cwd) from a caller that has it already: finding it starts a git process."""
     projects = load_settings().get("projects")
-    level = projects.get(project_key(cwd)) if isinstance(projects, dict) else None
+    level = projects.get(key or project_key(cwd)) if isinstance(projects, dict) else None
     # a value edited by hand into something else is asked about again, rather than stopping every session
     return {"trusted": True, "untrusted": False}.get(level) if isinstance(level, str) else None
 
