@@ -101,6 +101,22 @@ def test_a_word_being_composed_is_not_entered_twice_when_the_project_answers(pag
     page.wait_for(f"drafts[{json.dumps('new:' + other)}] === '你好'")
 
 
+@pytest.mark.parametrize("prefix", ["!", "!!"])
+def test_starting_with_a_shell_command_keeps_text_typed_while_waiting(page, tmp_path, prefix):
+    session.set_trust(tmp_path, True)
+    page.eval(HOLD % "path === '/api/sessions' && body")
+    page.eval("window.delayed = api; window.commands = []; api = async (path, body) => "
+              "path.endsWith('/shell') ? commands.push(body) : delayed(path, body)")
+    page.eval(f"setInput('{prefix}echo marker'); grow(); window.sent = send(); void 0")
+    page.wait_for("held.length === 1")
+    page.eval("setInput('replacement'); grow(); saveDrafts()")
+    page.eval("release(); sent.then(() => true)")
+    assert page.eval("commands") == [{"command": "echo marker", "share": prefix == "!"}]
+    assert page.eval("input.value") == "replacement"
+    page.eval("saveDrafts()")
+    assert page.eval("JSON.parse(localStorage.getItem('freehand.drafts'))[view.session]") == "replacement"
+
+
 def test_a_first_message_shows_it_is_on_its_way_and_says_when_it_was_not_sent(page, tmp_path, other):
     session.set_trust(tmp_path, True)
     page.eval(HOLD % "path === '/api/sessions' && body")

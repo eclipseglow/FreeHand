@@ -5063,6 +5063,7 @@ async function send(mode = "steer") {
 }
 
 const runShell = async (text) => {
+  const submitted = input.value;
   const share = !text.startsWith("!!");
   const command = text.slice(share ? 1 : 2).trim();
   if (!command) {
@@ -5073,7 +5074,8 @@ const runShell = async (text) => {
   view.sending = true;
   try {
     if (!(await ensureSession())) return;
-    input.value = "";
+    // The new session carries the composer, including edits made while it was opening.
+    if (input.value === submitted) input.value = "";
     grow();
   } catch (err) {
     notice(err.message);
