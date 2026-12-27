@@ -12,6 +12,25 @@ from freehand import session, workbench_state
 page = timeline.page
 
 
+@pytest.mark.parametrize("reload_before_save", [False, True])
+def test_editing_the_oldest_draft_keeps_it_when_the_next_draft_is_saved(page, reload_before_save):
+    first = page.eval("draftKey()")
+    stored = {first: "first", **{f"chat-{i}": "older" for i in range(2, 41)}}
+    page.eval(f"localStorage.setItem('freehand.drafts', JSON.stringify({json.dumps(stored)}))")
+    assert page.eval("freehandStorage.flush()")
+    page.eval("setInput('just edited'); grow(); saveDrafts()")
+    assert page.eval("freehandStorage.flush()")
+    if reload_before_save:
+        page.navigate(page.eval("location.href"))
+        page.wait_for("input.value === 'just edited'")
+    page.eval("drafts['chat-41'] = 'latest'; draftsTouched.add('chat-41'); saveDrafts()")
+    assert page.eval("freehandStorage.flush()")
+    saved = json.loads(workbench_state.read()["freehand.drafts"])
+    assert len(saved) == 40
+    assert saved.get(first) == "just edited"
+    assert "chat-2" not in saved and saved["chat-41"] == "latest"
+
+
 def test_enter_steers_and_modified_enter_queues_without_breaking_ime_or_newlines(page):
     page.eval("window.intents = []; window.originalSend = send; send = mode => intents.push(mode)")
     page.eval("$('input').focus()")

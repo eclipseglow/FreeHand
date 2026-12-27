@@ -4101,7 +4101,10 @@ function saveDrafts() {
   clearTimeout(draftTimer);
   try {
     const stored = JSON.parse(localStorage.getItem("freehand.drafts") || "{}");
-    for (const key of draftsTouched) { if (key in drafts) stored[key] = drafts[key]; else delete stored[key]; }
+    for (const key of draftsTouched) {
+      delete stored[key];  // Reinsert edits at the end: the cap below evicts in key order.
+      if (key in drafts) stored[key] = drafts[key];
+    }
     draftsTouched.clear();
     const keys = Object.keys(stored);
     for (const key of keys.slice(0, Math.max(0, keys.length - 40))) delete stored[key];   // bounded
@@ -4155,7 +4158,10 @@ function keepDraft() {
   draftReady = true;
   window.freehandSuggestions?.draftChanged();
   const key = draftKey(), had = hasDraft(key);
-  if ((drafts[key] || "") !== input.value) draftsTouched.add(key);
+  if ((drafts[key] || "") !== input.value) {
+    draftsTouched.delete(key);  // Several edits can share a save timer.
+    draftsTouched.add(key);
+  }
   if (input.value) drafts[key] = input.value; else delete drafts[key];
   if (view.images.length || pendingAttachments().some((r) => r.image)) draftImages[key] = view.images;
   else delete draftImages[key];

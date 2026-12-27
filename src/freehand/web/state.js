@@ -17,8 +17,10 @@
       try {
         const before = JSON.parse(old || "{}"), after = JSON.parse(value || "{}");
         const delta = pending[key] || {};
-        for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
-          if (JSON.stringify(before[name]) !== JSON.stringify(after[name])) delta[name] = after[name] ?? null;
+        for (const name of new Set([...Object.keys(after), ...Object.keys(before)])) {
+          if (JSON.stringify(before[name]) === JSON.stringify(after[name])) continue;
+          if (key === "freehand.drafts") delete delta[name];  // Keep the edit order when batching saves.
+          delta[name] = after[name] ?? null;
         }
         if (!Object.keys(delta).length) return;
         pending[key] = delta;

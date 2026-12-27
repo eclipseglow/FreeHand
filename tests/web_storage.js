@@ -46,6 +46,15 @@ function browser() {
 }
 
 const cases = {
+  async draft_order() {
+    const b = browser();
+    b.put("freehand.drafts", { a: "first", b: "second" });
+    b.put("freehand.drafts", { b: "second", a: "edited" });
+    const done = b.flush();
+    assert.deepEqual(Object.keys(b.requests[0].body.changes["freehand.drafts"]), ["b", "a"]);
+    b.ok();
+    assert.ok(await done);
+  },
   async unicode() {
     for (const leaving of [false, true]) {
       const b = browser();
