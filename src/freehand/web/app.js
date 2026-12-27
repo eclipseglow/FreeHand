@@ -5086,8 +5086,10 @@ const runShell = async (text) => {
     await api(at("shell"), { command, share });
   } catch (err) {
     // Before dispatch the command is still in the composer. Never mix a shell command with a newer draft.
+    // A file can still be reading and not yet appear in the draft's attachments.
+    const canRestore = sentSession && !hasDraft(sentSession) && !attachmentReads.some((r) => r.key === sentSession);
     if (sentSession && sentSession !== view.session) {
-      if (!drafts[sentSession]) {
+      if (canRestore && !drafts[sentSession]) {
         drafts[sentSession] = text;
         draftsTouched.add(sentSession);
         saveDrafts();
@@ -5096,7 +5098,7 @@ const runShell = async (text) => {
       toast(err.message, ["Go back", () => guard(openSession)(sentSession)]);
       return;
     }
-    if (sentSession && !input.value.trim()) putInInput(text);
+    if (canRestore && !input.value.trim()) putInInput(text);
     notice(err.message);
   }
 };

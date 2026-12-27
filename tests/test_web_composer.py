@@ -423,7 +423,8 @@ def test_switching_conversations_and_reloading_restores_authoritative_queue(page
     assert page.eval("document.querySelector('#outbox .queue-body').textContent") == text
 
 
-@pytest.mark.parametrize("switch, newer", [(False, ""), (True, ""), (True, "newer draft")])
+@pytest.mark.parametrize("switch", [False, True])
+@pytest.mark.parametrize("newer", ["", "newer draft", "file", "image", "reading"])
 def test_a_failed_shell_command_returns_only_to_its_own_chat(page, tmp_path, switch, newer):
     session.set_trust(tmp_path, True)
     first, other = [page.eval("api('/api/sessions', {}).then(made => made.id)") for _ in range(2)]
@@ -432,15 +433,34 @@ def test_a_failed_shell_command_returns_only_to_its_own_chat(page, tmp_path, swi
               "? new Promise((resolve, reject) => window.failShell = reject) : originalApi(path, body)")
     page.eval("setInput('!!echo fixture'); grow(); window.sent = send(); void 0")
     page.wait_for("Boolean(window.failShell) && !input.value")
-    if newer:
+    if newer == "image":
+        page.eval("document.createElement('canvas').toBlob(blob => "
+                  "attach([new File([blob], 'shot.png', {type:'image/png'})]))")
+        page.wait_for("view.images.length === 1")
+    elif newer in ("file", "reading"):
+        page.eval("const file = new File(['notes'], 'doc.txt', {type:'text/plain'}); "
+                  "file.text = () => new Promise(resolve => window.finishRead = resolve); attach([file])")
+        if newer == "file":
+            page.eval("finishRead('notes')")
+            page.wait_for("view.files.length === 1")
+    elif newer:
         page.eval(f"setInput('{newer}'); grow()")
     if switch:
         page.eval(f"openSession('{other}').then(() => true)")
     page.eval("failShell(Error('Not started')); sent.then(() => true)")
-    assert page.eval("input.value") == ("" if switch else "!!echo fixture")
+    if newer == "reading":
+        page.eval("finishRead('notes')")
+        page.wait_for("!attachmentReads.length")
+    expected = {"": "!!echo fixture", "newer draft": "newer draft"}.get(newer, "")
     assert page.eval("saveDrafts(); freehandStorage.flush()")
-    saved = json.loads(workbench_state.read()["freehand.drafts"])
-    assert saved[first] == (newer or "!!echo fixture") and other not in saved
+    saved = json.loads(workbench_state.read().get("freehand.drafts", "{}"))
+    assert saved.get(first, "") == expected and other not in saved
+    if switch:
+        assert page.eval("[input.value, view.files.length, view.images.length]") == ["", 0, 0]
+        page.eval(f"openSession('{first}').then(() => true)")
+    assert page.eval("input.value") == expected
+    assert page.eval("view.files.map(f => f.name)") == (["doc.txt"] if newer in ("file", "reading") else [])
+    assert page.eval("view.images.map(i => i.name)") == (["shot.png"] if newer == "image" else [])
 
 
 def reload_session(page, sid):
