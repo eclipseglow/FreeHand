@@ -188,6 +188,30 @@ def test_backspace_takes_a_paste_placeholder_out_whole_and_the_history_keeps_the
         srv.close()
 
 
+def test_up_recalls_a_literal_image_label_even_after_restarting(tmp_path):
+    text = "record [Image #12] under notes"
+
+    def check_up(drv):
+        buffer = drv.app.prompt.buffer
+        try:
+            wait_until(lambda: buffer.working_index > 0, what="history to load")
+            drv.send("\x1b[A")
+            wait_until(lambda: buffer.text, what="Up to recall the last message")
+            assert buffer.text == text
+        finally:
+            drv.send("\x1b[B")  # Back to the empty input so Ctrl-D quits.
+            drv.quit()
+
+    srv, drv = started(tmp_path, [[say("done")]])
+    try:
+        drv.turn(text)
+        assert srv.requests[0]["input"][-1]["content"][0]["text"].endswith(text)
+        check_up(drv)
+        check_up(Driver(session.create(tmp_path, interactive=True), tmp_path))
+    finally:
+        srv.close()
+
+
 # ---- 4. failures and retries ----------------------------------------------------------------------------------------
 def test_a_retry_counts_down_and_says_what_the_service_said():
     r = ui.Renderer(Console(file=io.StringIO()), live=True, draw_spinner=False)

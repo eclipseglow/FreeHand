@@ -468,6 +468,9 @@ def clean(text: Any) -> str:
     return ESCAPES.sub("", str(text))
 
 
+IMAGE_LABEL = re.compile(r"\[Image #(\d+)\]( ?)")
+
+
 def paste_lines(data: str) -> int:
     """Lines in pasted text as an editor counts them: a newline at the end starts no line of its own."""
     return data.rstrip("\n").count("\n") + 1
@@ -1581,23 +1584,29 @@ class Interactive:
             text = text.replace(f"[Pasted text #{n} +{paste_lines(body)} lines]", body)
         return text
 
+    def image_number(self, match: re.Match[str]) -> int | None:
+        try:
+            n = int(match[1])
+        except ValueError:  # Pasted digits can exceed Python's limit for int().
+            return None
+        return n if n in self.images else None
+
     def for_history(self, text: str) -> str:
         """What ↑ brings back of a sent message: pasted text whole, an image file by its path (it attaches again);
         a clipboard image, which nothing can bring back, is left out."""
         text = self.expand_pastes(text)
         if not self.images:
             return text
-        labels = {f"[Image #{n}]": self.image_paths.get(n) for n in self.images}
 
         def restore(match: re.Match[str]) -> str:
-            label, space = match.groups()
-            if label not in labels:
+            n = self.image_number(match)
+            if n is None:
                 return match[0]
-            path = labels[label]
-            return shlex.quote(path) + space if path is not None else ""
+            path = self.image_paths.get(n)
+            return shlex.quote(path) + match[2] if path is not None else ""
 
         # Replace once: a filename can itself contain a label such as [Image #2].
-        return re.sub(r"(\[Image #\d+\])( ?)", restore, text)
+        return IMAGE_LABEL.sub(restore, text)
 
     def paste_image(self) -> str | None:
         data = inputs.clipboard_image()
@@ -1857,8 +1866,9 @@ class Interactive:
         labels: list[str] = []
         budget = attachments.budget(self.agent.cfg)
         problems: list[str] = []
-        for n in dict.fromkeys(int(x) for x in re.findall(r"\[Image #(\d+)\]", text)):
-            if n in self.images:
+        numbers = (self.image_number(m) for m in IMAGE_LABEL.finditer(text))
+        for n in dict.fromkeys(numbers):
+            if n is not None:
                 if len(images) >= attachments.IMAGES_MAX:
                     problems.append(f"Only {attachments.IMAGES_MAX} images can be attached per message.")
                     return text, images, labels, problems

@@ -59,6 +59,28 @@ def test_history_preserves_literal_image_labels_and_omits_only_clipboard_images(
     assert app.for_history("[Image #1] [Image #2] " + text) == "shot.png " + text
 
 
+def test_history_matches_the_image_numbers_used_when_sending(tmp_path):
+    app = ui.Interactive(session.create(tmp_path, interactive=True), tmp_path, pt_output=DummyOutput())
+    path = tmp_path / "screen shot.png"
+    path.write_bytes(PNG)
+    assert app.add_image(PNG, "clipboard") == "[Image #1]"
+    assert app.on_paste(str(path)) == "[Image #2] "
+    text = "see [Image #01] [Image #02] and [Image #03] here"
+    _, images, _, problems = app.compose(text)
+    assert not problems and [name for name, _ in images] == ["clipboard", path.name]
+    assert app.for_history(text) == f"see {shlex.quote(str(path))} and [Image #03] here"
+
+
+def test_an_image_number_too_long_for_int_is_literal_text(tmp_path):
+    app = ui.Interactive(session.create(tmp_path, interactive=True), tmp_path, pt_output=DummyOutput())
+    app.add_image(PNG, "clipboard")
+    literal = "[Image #" + "9" * 5000 + "]"
+    text = f"{literal} [Image #1] here"
+    assert app.for_history(text) == f"{literal} here"
+    sent, images, _, problems = app.compose(text)
+    assert sent == text and len(images) == 1 and not problems
+
+
 def test_history_does_not_expand_an_image_label_inside_a_pasted_filename(tmp_path):
     app = ui.Interactive(session.create(tmp_path, interactive=True), tmp_path, pt_output=DummyOutput())
     paths = [tmp_path / "notes [Image #2].png", tmp_path / "second.png"]
