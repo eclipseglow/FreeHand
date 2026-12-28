@@ -156,3 +156,28 @@ def test_usage_page_opens_on_the_service_in_use_and_keeps_a_plan_apart_from_mone
     chrome_page.eval(choose % "")
     chrome_page.wait_for(f"{total} === '$47.00'")
     assert chrome_page.eval("document.querySelector('.usage-total .label').textContent") == "Spent in the last 7 days"
+
+
+def test_russian_usage_localizes_resets_and_explains_the_missing_cli(client, chrome_page):
+    page = chrome_page
+    start_usage(page, client)
+    page.eval("""freehandLanguage('ru');
+        const fetchUsage = window.fetch, service = view.state.service, now = Date.now() / 1000;
+        const limits = [{name:'ChatGPT', service, state:'ok', windows:[
+            {minutes:300, used_percent:4, resets_at:now + 2400},
+            {minutes:10080, used_percent:41, resets_at:now + 190800}]},
+            {name:'ChatGPT', service, source:'Codex CLI', state:'missing', install:'npm install -g @openai/codex',
+             login:'codex login', can_install:true}];
+        window.fetch = (url, opts) => String(url).startsWith('/api/workbench/limits')
+            ? Promise.resolve(new Response(JSON.stringify({items:limits}))) : fetchUsage(url, opts);
+        void openSettings('usage')""")
+    page.wait_for("!!document.querySelector('.usage-limit-hint .ink')")
+    message = page.eval("document.querySelector('.usage-limits').innerText")
+    assert 'Сброс через 40 мин' in message and 'Сброс через 2 дн. 5 ч' in message
+    assert 'Установите Codex CLI' in message
+    click(page, '.usage-limit-hint .ink')
+    prompt = "document.querySelector('dialog[open]:not(.settings)')"
+    page.wait_for(f"{prompt}?.innerText.includes('npm uninstall -g @openai/codex')")
+    assert 'Для входа выполните «codex login»' in page.eval(f'{prompt}.innerText')
+    click(page, 'dialog[open]:not(.settings) .row button:first-child')
+    assert not page.exceptions

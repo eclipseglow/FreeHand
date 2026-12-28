@@ -38,8 +38,6 @@ window.freehandRu = (() => {
     "Close window": "Закрыть окно",
     "Open folder…": "Открыть папку…",
     "Open in Finder": "Открыть в Finder",
-    "Show the side panel: changes, files, Git, preview (Ctrl+Alt+B)":
-      "Показать боковую панель: изменения, файлы, Git, предпросмотр (Ctrl+Alt+B)",
     "Model settings": "Настройки модели",
     "Hide sidebar": "Скрыть боковую панель",
     "Show sidebar": "Показать боковую панель",
@@ -431,6 +429,12 @@ window.freehandRu = (() => {
     "Nothing to go back to yet": "Пока не к чему вернуться",
     "There is no session yet": "Чат ещё не создан",
     "No session yet": "Чат ещё не создан",
+    "What the files changed since your last message": "Что изменилось в файлах после вашего последнего сообщения",
+    "Changes since your last message": "Изменения после вашего последнего сообщения",
+    "What that turn changed": "Изменения за этот шаг",
+    "No file has changed in that turn.": "На этом шаге файлы не менялись.",
+    ["No file has changed since your last message. What the model edits shows up here, to review before you keep " +
+      "it."]: "После вашего последнего сообщения файлы не менялись. Здесь можно будет проверить изменения модели.",
     "No file has changed since your last message": "После вашего последнего сообщения файлы не менялись",
     "Finish signing in in your browser": "Завершите вход в браузере",
     "Each new session gets its own local work folder. Files stay when you close the app.":
@@ -499,12 +503,12 @@ window.freehandRu = (() => {
     "(no title)": "(без названия)",
     "No conversations yet": "Чатов пока нет",
     "No sessions yet": "Чатов пока нет",
-    "High": "Высокое",
-    "Medium": "Среднее",
-    "Low": "Лёгкое",
-    "Minimal": "Минимальное",
-    "Max": "Max",
-    "Extra high": "Очень высокое",
+    "High": "Высокая",
+    "Medium": "Средняя",
+    "Low": "Низкая",
+    "Minimal": "Минимальная",
+    "Max": "Максимальная",
+    "Extra high": "Очень высокая",
     "Context": "Контекст",
     "Hide the sidebar": "Скрыть боковую панель",
     "Close the sidebar": "Закрыть боковую панель",
@@ -680,6 +684,7 @@ window.freehandRu = (() => {
     "unsupported image dimensions": "Неподдерживаемые размеры изображения",
     "Could not read this image": "Не удалось прочитать изображение",
     "Could not resize this image": "Не удалось изменить размер изображения",
+    "Too many pixels · limit 40 MP": "Слишком много пикселей. Максимум — 40 Мп",
     "Too large after resizing": "После сжатия изображение всё ещё слишком большое",
     "Requires a local file path": "Нужен путь к локальному файлу",
     "Paths inserted only — file contents are not attached": "Вставлены только пути. Содержимое файлов не прикреплено",
@@ -898,6 +903,9 @@ window.freehandRu = (() => {
     "Describe the change you want. It will be added to your draft, not sent automatically.":
       "Опишите нужное изменение. Текст добавится в черновик и не отправится автоматически.",
     "Feedback added to draft": "Комментарий добавлен в черновик",
+    "Enter a region name like us-east-1.": "Введите название региона, например us-east-1.",
+    "Enter a resource name like my-resource.": "Введите имя ресурса, например my-resource.",
+    "Enter a Google Cloud project ID like my-project.": "Введите ID проекта Google Cloud, например my-project.",
     "Weekly limit": "Недельный лимит",
     "Limit": "Лимит",
     "Install Codex CLI…": "Установить Codex CLI…",
@@ -1252,6 +1260,10 @@ window.freehandRu = (() => {
       "Выберите действие и нажмите новое сочетание клавиш. Esc оставит текущее.",
     "Restore defaults": "Восстановить стандартные настройки",
     "Diagnostics": "Диагностика",
+    "Diagnostics copied": "Данные диагностики скопированы",
+    "The model is done.": "Ответ готов.",
+    "The app was updated. The local service will switch to the new version when running tasks finish.":
+      "Приложение обновлено. Локальная служба перейдёт на новую версию, когда завершатся текущие задачи.",
     "The service's state for a bug report, without your files or keys":
       "Состояние сервиса для отчёта об ошибке, без ваших файлов и ключей",
     "The message box": "Поле ввода",
@@ -1396,7 +1408,7 @@ window.freehandRu = (() => {
     "Skill text is empty or too large.": "Текст навыка пуст или слишком велик.",
     "Use letters, numbers, dots, underscores or dashes for the skill name.":
       "В названии навыка допустимы буквы, цифры, точки, подчёркивания и дефисы.",
-    "path copied": "путь скопирован",
+    "Path copied": "Путь скопирован",
     "A server's name is letters, digits, `_`, `.` and `-`.": "В имени сервера допустимы буквы, цифры, `_`, `.` и `-`.",
     "Give the command that starts the server, or its http(s) address.":
       "Укажите команду запуска сервера или его адрес HTTP(S).",
@@ -1408,7 +1420,7 @@ window.freehandRu = (() => {
     "no session yet": "чат ещё не создан",
     "this waits until the model is done": "будет отправлено после завершения работы модели",
     "nothing to go back to yet": "пока не к чему вернуться",
-    "reply copied": "ответ скопирован",
+    "Reply copied": "Ответ скопирован",
     "nothing to copy yet": "пока нечего копировать",
     "(sent to the model)": "(отправлено модели)",
     "The turn failed.": "Не удалось выполнить запрос.",
@@ -1437,7 +1449,7 @@ window.freehandRu = (() => {
     "Uses api_base, api_key_env, accounts and optional anthropic_api_base.":
       "Использует api_base, api_key_env, accounts и при необходимости anthropic_api_base.",
     "Settings for one model ID of this connection.": "Настройки одной модели этого подключения.",
-    "working directory copied": "путь к рабочей папке скопирован",
+    "Working directory copied": "Путь к рабочей папке скопирован",
     "The service this conversation uses": "Сервис этого чата",
     "you ran this": "вы запустили эту команду",
     "Limits": "Лимиты",
@@ -1494,7 +1506,7 @@ window.freehandRu = (() => {
     "Overwrites your changes": "Заменит ваши правки",
     "Keeps your changes": "Сохранит ваши правки",
     "Copy Markdown": "Копировать в формате Markdown",
-    "removed from the sidebar; its sessions are kept": "Убрано с боковой панели. Чаты сохранены.",
+    "Removed from the sidebar; its sessions are kept": "Убрано с боковой панели. Чаты сохранены.",
     "Open one, then Unarchive it from its menu to list it again.":
       "Чтобы вернуть чат в список, откройте его и выберите в меню «Вернуть из архива».",
     "No session matches.": "Подходящих чатов нет.",
@@ -1564,9 +1576,6 @@ window.freehandRu = (() => {
     [/^The reasoning effort of (.+) is set by the model$/, "Модель $1 сама выбирает глубину рассуждений"],
     [/^This conversation now uses (.+) on (.+)$/, "Для этого чата выбрана модель $1 · $2"],
     [/^(.+) on (.+), from the next turn$/, "Со следующего запроса: $1 · $2"],
-    [/^model: (.+?), for this new session(.*)$/, "Модель для нового чата: $1$2"],
-    [/^model: (.+), from your next message$/, "Со следующего сообщения — модель $1"],
-    [/^model: (.+)$/, "Модель: $1"],
     [/^Show (\d+) more$/, "Показать ещё: $1"],
     [/^(\d+) models found\.$/, "Найдено моделей: $1"],
     [/^(\d+) models?$/, "Моделей: $1"],
@@ -1684,8 +1693,9 @@ window.freehandRu = (() => {
     [/^(\d+) files? put back$/, "Возвращены изменения в файлах: $1"],
     [/^The files could not be restored: Cannot restore (.+): a folder is in the way\. No files were changed\.$/,
       "Не удалось восстановить «$1»: по этому пути уже находится папка. Файлы не изменены."],
-    [/^Model: (.+), for this new session$/, "Модель для нового чата: $1"],
+    [/^Model: (.+?), for this new session(.*)$/, "Модель для нового чата: $1$2"],
     [/^Model: (.+), from your next message$/, "Со следующего сообщения — модель $1"],
+    [/^Model: (.+)$/, "Модель: $1"],
     [/^“([\s\S]*)” is done$/, "Чат «$1» завершил работу"],
     [/^Add to favorites \((.+)\)$/, "Добавить в избранное ($1)"],
     [/^Remove from favorites \((.+)\)$/, "Убрать из избранного ($1)"],
@@ -1704,7 +1714,28 @@ window.freehandRu = (() => {
     [/^([\d,]+) input tokens · ([\d,]+) output tokens$/, "Входных токенов: $1 · Выходных: $2"],
     [/^(.+) in managed workspaces · (.+) disk space available$/, "Рабочие области занимают $1 · Свободно на диске: $2"],
     [/^(\d+)% left$/, "Осталось $1%"],
-    [/^Resets in (.+)$/, "Сброс через $1"],
+    [/^(\d+)d (\d+)h$/, "$1 дн. $2 ч"],
+    [new RegExp("^(.+) reports what is left of a plan only through the (.+), which is not installed on this " +
+      "computer\\. Install it and sign in to see your limits here\\.$"),
+      "$1 показывает остаток лимита по тарифу только через $2. Установите $2 на этом компьютере и войдите " +
+      "в аккаунт, чтобы увидеть лимиты."],
+    [new RegExp("^Freehand will run “(.+)” on this computer\\. That downloads OpenAI's Codex command-line " +
+      "program from the npm registry and installs it for your user account, next to your other global " +
+      "npm programs\\. Nothing else is changed, and Freehand does not read Codex's sign-in\\. Afterwards, " +
+      "run “(.+)” in a terminal to sign in\\. You can remove it later with “npm uninstall -g @openai/codex”\\.$"),
+      "Freehand выполнит на этом компьютере команду «$1». Она скачает Codex CLI от OpenAI из реестра npm и " +
+      "установит его для вашей учётной записи вместе с другими глобальными программами npm. Других изменений " +
+      "не будет. Freehand не читает данные входа Codex. Для входа выполните «$2» в терминале. Чтобы удалить " +
+      "Codex CLI, выполните «npm uninstall -g @openai/codex»."],
+    [new RegExp("^Freehand runs the official Copilot runtime with its system keychain turned off, so your " +
+      "GitHub sign-in is kept in a file under (.+) instead of the keychain\\.$"),
+      "Freehand запускает официальную среду Copilot без системного хранилища ключей. Данные входа в GitHub " +
+      "будут храниться в файле в папке $1, а не в хранилище ключей."],
+    [new RegExp("^Use this branch's configured remote\\? Git credentials and hooks are used\\. Pull is " +
+      "fast-forward only; push never force-pushes\\.(?: Push goes to (.+)\\.)?$"),
+      (_, remote) => "Использовать удалённый репозиторий этой ветки? Будут задействованы учётные данные и хуки Git. "
+        + "Получение изменений возможно только без слияния (fast-forward), отправка — без принудительной "
+        + "перезаписи." + (remote ? ` Назначение: ${remote}.` : "")],
     [/^(\d+)h limit$/, "Лимит за $1 ч"],
     [/^(\d+)-day limit$/, "Лимит за $1 дн."],
     [/^Weekly limit$/, "Недельный лимит"],
@@ -1729,6 +1760,8 @@ window.freehandRu = (() => {
     [/^New conversations will use (.+)$/, "Новые чаты будут использовать $1"],
     [/^Paste ([A-Z][A-Z0-9_]*)…$/, "Вставьте $1…"],
     [/^(.+) saved; new conversations will use it$/, "Сохранено для новых чатов: $1"],
+    [/^Remove the image ([\s\S]+)$/, "Убрать изображение $1"],
+    [/^(\d+) images? attached$/, "Прикреплено изображений: $1"],
     [/^Remove (.+)\?$/, "Удалить $1?"],
     [/^Remove (.+)$/, "Убрать $1"],
     [/^(.+) removed$/, "Удалено: $1"],
@@ -1772,14 +1805,12 @@ window.freehandRu = (() => {
     [/^Only a clean worktree can be removed\. The branch and history are kept\.\n(.+)$/,
       "Можно удалить только рабочее дерево без изменений. Ветка и история сохранятся.\n$1"],
     [/^Merge (.+) into (.+)\?$/, "Объединить $1 с $2?"],
-    [/^(\d+) years?, (\d+) months? ago$/, "$1 г. $2 мес. назад"],
     [/^(\d+) seconds? ago$/, "$1 сек. назад"],
     [/^(\d+) minutes? ago$/, "$1 мин назад"],
     [/^(\d+) hours? ago$/, "$1 ч назад"],
     [/^(\d+) days? ago$/, "$1 дн. назад"],
     [/^(\d+) weeks? ago$/, "$1 нед. назад"],
     [/^(\d+) months? ago$/, "$1 мес. назад"],
-    [/^(\d+) years? ago$/, "$1 г. назад"],
     [/^Backup: (.+)$/, "Резервная копия: $1"],
     [/^(\d+\+) files?$/, "Файлов: $1"],
     [/^Plan limit reached\. Retry after (.+)\.$/, "Достигнут лимит тарифа. Повторите попытку после $1."],
@@ -1836,7 +1867,8 @@ window.freehandRu = (() => {
       "Ошибка JSON в файле $1 (строка $2, столбец $3). Исправьте или переместите файл, чтобы использовать настройки " +
       "по умолчанию."],
     [/^Per-model overrides: (.+)$/, "Настройки отдельных моделей: $1"],
-    [/^(.+): Too large · limit (\d+)[.,]0 (KB|MB)$/, "$1: файл слишком большой. Ограничение: $2 $3."],
+    [/^(.+): Too large · limit (\d+)(?:[.,]0)? (KB|MB)$/, "$1: файл слишком большой. Ограничение: $2 $3."],
+    [/^(.+): Too large · limit (\d+)[.,](\d+) (KB|MB)$/, "$1: файл слишком большой. Ограничение: $2,$3 $4."],
     [/^Start at: enter a whole number between ([01]) and 9007199254740991\.$/,
       "Порог сжатия: введите целое число от $1 до 9 007 199 254 740 991."],
     [/^Headroom: enter a whole number between ([01]) and 9007199254740991\.$/,
@@ -1863,6 +1895,15 @@ window.freehandRu = (() => {
   const errors = { one: "ошибка", few: "ошибки", many: "ошибок" };
   function translate(key) {
     if (Object.hasOwn(labels, key)) return labels[key];
+    const toggle = /^(Hide the side panel|Show the side panel: changes, files, Git, preview) (\(.+\))$/.exec(key);
+    if (toggle) return `${labels[toggle[1]]} ${toggle[2]}`;
+    const years = /^(\d+) years?(?:, (\d+) months?)? ago$/.exec(key);
+    if (years) {
+      const unit = { one: "год", few: "года", many: "лет" }[plural.select(Number(years[1]))];
+      return `${years[1]} ${unit}${years[2] ? ` ${years[2]} мес.` : ""} назад`;
+    }
+    const reset = /^Resets in (\d+[dhm](?: \d+[hm])?)$/.exec(key);
+    if (reset) return `Сброс через ${translate(reset[1]) || reset[1]}`;
     const failed = /^(· )?(\d+) failed$/.exec(key);
     if (failed) return `${failed[1] || ""}${failed[2]} ${errors[plural.select(Number(failed[2]))]}`;
     const worked = /^Worked for (\d+[hms](?: \d+[ms])?)$/.exec(key);

@@ -2351,7 +2351,8 @@ function ended(id, title, body) {
   }
   if (!window.Notification || Notification.permission !== "granted") return;
   try {
-    const note = new Notification(title || "Freehand", { body, tag: `freehand-${id}` });
+    const message = body === "The model is done." || body === "Stopped" ? freehandLabel(body) : body;
+    const note = new Notification(title || "Freehand", { body: message, tag: `freehand-${id}` });
     note.onclick = () => {
       window.focus();
       if (desktop && desktop.focus) desktop.focus();
@@ -3754,9 +3755,11 @@ function sessionRow(s, meta = sessionTime(s), project = false) {
     event.stopPropagation();
     popMenu(more, sessionMenu(s.id, s.title, s, more));
   });
-  const name = el("span", s.title ? "name raw" : "name", s.title || "(no title)");
+  const name = el("span", "name");
+  name.append(s.title ? el("span", "raw", s.title) : "(no title)");
   if (s.pinned) {
     const pin = icon("pin");
+    pin.removeAttribute("aria-hidden");
     pin.setAttribute("aria-label", "pinned");
     pin.setAttribute("role", "img");
     name.prepend(pin);
@@ -6512,10 +6515,9 @@ const undo = guard(async () => {
   const data = await api(at("changes"));
   if (data.off) { notice(data.off); return; }
   if (!data.files.length) { toast("no file has changed since your last message"); return; }
-  const verbs = document.documentElement.lang === "ru"
-    ? { A: freehandLabel("remove"), M: freehandLabel("restore"), D: freehandLabel("restore") }
-    : { A: "remove ", M: "restore", D: "restore" };
-  const lines = data.files.map((f) => `${verbs[f.status] || f.status}  ${f.path}`);
+  const verbs = { A: freehandLabel("remove"), M: freehandLabel("restore"), D: freehandLabel("restore") };
+  const width = Math.max(verbs.A.length, verbs.M.length);
+  const lines = data.files.map((f) => `${(verbs[f.status] || f.status).padEnd(width)}  ${f.path}`);
   const listing = el("div", "files-list raw", lines.join("\n"));
   listing.style.whiteSpace = "pre";
   const excerpt = changeExcerpt(data.label);

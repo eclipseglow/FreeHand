@@ -244,7 +244,7 @@
     "Service health": "服务健康",
     "Install & edit skills": "安装与编辑技能",
     "Activity: running, failed and unread conversations": "活动：运行中、失败和未读的会话",
-    "Pinned": "已置顶",
+    "pinned": "已置顶", "Pinned": "已置顶",
     "New session": "新建会话",
     "Split": "并排",
     "Wrap": "换行",
@@ -561,11 +561,31 @@
     "Preview a local site": "预览本地网站", "Open a terminal": "打开终端",
     "Load again": "重新加载", "Open in your browser": "在浏览器中打开", "As wide as the panel": "与面板同宽",
     "As wide as a phone": "手机宽度", "Development server URL": "开发服务器地址",
+    "Web preview": "网页预览",
+    "Nothing here matches.": "没有匹配的文件。",
+    "This folder is empty.": "此文件夹为空。",
+    "Not a Git repository": "不是 Git 仓库",
+    "Detached HEAD": "游离 HEAD",
+    "Up to date": "已同步",
+    "No upstream": "未设置上游",
+    "No textual difference.": "没有文本差异。",
+    "Diff truncated": "差异已截断",
+    "not checked": "未计算",
+    "This conversation's folder is not inside a Git repository, so there are no changes or history to show.":
+      "此会话的文件夹不在 Git 仓库内，因此没有可显示的改动或历史。",
+    "Working tree": "工作目录",
+    "A content filter this repository configures was not run, so this file may not have changed":
+      "此仓库配置的内容过滤器未运行，该文件可能并未改动",
+    "A blank page? The server may refuse to be framed: open it in your browser.": "页面空白？服务器可能禁止嵌入，请在浏览器中打开。",
+    "Start your dev server in a terminal, then type its address above. Only addresses on this computer open here.":
+      "先在终端里启动开发服务器，再在上方输入它的地址。这里只能打开本机地址。",
     "Nothing to commit": "没有可提交的内容", "now": "刚刚", "Git actions": "Git 操作",
     "Close (Esc)": "关闭（Esc）", "Show": "显示", "Sort by": "排序",
     "View options and actions": "显示选项与操作", "Folder actions": "文件夹操作", "Filter this folder": "筛选当前文件夹",
   });
   patterns.push(
+    [/^Hide the side panel (\(.+\))$/, "隐藏侧边面板 $1"],
+    [/^Show the side panel: changes, files, Git, preview (\(.+\))$/, "显示侧边面板：改动、文件、Git、预览 $1"],
     [/^(\d+)% left$/, "剩余 $1%"], [/^Resets in (.+)$/, "$1 后重置"], [/^(\d+)h limit$/, "$1 小时限额"],
     [/^(\d+)-day limit$/, "$1 天限额"], [/^Weekly limit$/, "每周限额"],
     [/^(.+) · Through your gateway$/, "$1 · 通过你的网关"],
@@ -628,13 +648,14 @@
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       while (walker.nextNode()) {
         const node = walker.currentNode;
-        if (node.parentElement?.closest(excluded)) continue;
+        // The attachment count and queue badge are UI even inside a literal user message.
+        if (node.parentElement?.closest(excluded) && !node.parentElement.matches("#log .you > .tag")) continue;
         localize(node);
       }
       for (const node of root.querySelectorAll("[placeholder],[aria-label],[title]")) {
         if (node.closest(excluded)) continue;
         for (const key of ["placeholder", "aria-label", "title"]) {
-          if (key === "title" && node.matches("#sessions .row,#sessions .proj-head")) continue;
+          if (key === "title" && node.matches("#sessions .row,#sessions .proj-head,#thumbs .file.reading")) continue;
           if (key === "title" && node.matches("#thumbs .file.bad")) {
             // Mirror the localized error, never interpret a filename as a label.
             const title = node.querySelector(".raw").textContent + " · " + node.querySelector("small").textContent;
