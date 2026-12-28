@@ -436,8 +436,9 @@ window.freehandRu = (() => {
     "Each new session gets its own local work folder. Files stay when you close the app.":
       "У каждого нового чата своя рабочая папка на компьютере. После закрытия приложения файлы остаются на месте.",
     "/ commands · @ files · ! your own shell": "/ команды · @ файлы · ! своя команда",
-    "Enter steers · ⌘Enter queues · Esc stops": "Enter — уточнить · ⌘Enter — в очередь · Esc — остановить",
-    "Enter steers · Ctrl+Enter queues · Esc stops": "Enter — уточнить · Ctrl+Enter — в очередь · Esc — остановить",
+    "Enter steers · ⌘Enter queues · Esc stops": "Enter — скорректировать · ⌘Enter — в очередь · Esc — остановить",
+    "Enter steers · Ctrl+Enter queues · Esc stops":
+      "Enter — скорректировать · Ctrl+Enter — в очередь · Esc — остановить",
     "Enter sends for the next step · ⌘Enter queues · Esc stops":
       "Enter — на следующий шаг · ⌘Enter — в очередь · Esc — остановить",
     "Enter sends for the next step · Ctrl+Enter queues · Esc stops":
@@ -448,10 +449,11 @@ window.freehandRu = (() => {
       "Enter — отправить · Ctrl+Enter — в очередь · Shift+Enter — новая строка",
     "Queued messages were not sent; they are back in the input.":
       "Сообщения из очереди не отправлены и возвращены в поле ввода.",
-    "Steer (Enter)": "Уточнить задачу (Enter)",
-    "send; while working, steer": "отправить, а во время работы — уточнить задачу",
+    "Steer (Enter)": "Скорректировать задачу (Enter)",
+    "send; while working, steer": "отправить, а во время работы — скорректировать задачу",
     "queue until the current turn finishes": "поставить в очередь до конца текущего ответа",
-    "Esc stops the model · Enter steers it as it works": "Esc — остановить модель · Enter — уточнить задачу на ходу",
+    "Esc stops the model · Enter steers it as it works":
+      "Esc — остановить модель · Enter — скорректировать задачу на ходу",
     "Esc stops the model · Enter queues a message for its next step":
       "Esc — остановить модель · Enter — передать сообщение на следующий шаг",
     "Working in another Freehand window or terminal: followed here as it goes":
@@ -615,6 +617,12 @@ window.freehandRu = (() => {
     "Next match": "Следующее совпадение",
     "Suggestions": "Подсказки",
     "Details": "Подробности",
+    "Not signed in: sign in under Settings, or set OPENAI_API_KEY":
+      "Вход не выполнен: войдите в настройках или задайте OPENAI_API_KEY",
+    "Stopped mid-reply: the model does not keep this part, and it is gone on a reload.":
+      "Ответ прерван. Модель не сохранит этот фрагмент, и после перезагрузки он исчезнет.",
+    "The files go back to how they were before your last message. The model is told with your next message.":
+      "Файлы вернутся к состоянию до вашего последнего сообщения. Модель узнает об этом со следующим сообщением.",
     "Conversation turns": "Запросы и ответы",
     "Conversation preview": "Предпросмотр чата",
     "Only archived sessions": "Только чаты в архиве",
@@ -665,6 +673,14 @@ window.freehandRu = (() => {
     "Wait for the attached files to finish reading": "Дождитесь окончания чтения вложений",
     "Some attachments could not be added. Remove or reattach the failed files before sending.":
       "Не удалось добавить некоторые вложения. Перед отправкой удалите или заново прикрепите эти файлы.",
+    "Not a text file": "Это не текстовый файл",
+    "Could not read this file": "Не удалось прочитать файл",
+    "invalid image": "Некорректное изображение",
+    "invalid image header": "Повреждён заголовок изображения",
+    "unsupported image dimensions": "Неподдерживаемые размеры изображения",
+    "Could not read this image": "Не удалось прочитать изображение",
+    "Could not resize this image": "Не удалось изменить размер изображения",
+    "Too large after resizing": "После сжатия изображение всё ещё слишком большое",
     "Requires a local file path": "Нужен путь к локальному файлу",
     "Paths inserted only — file contents are not attached": "Вставлены только пути. Содержимое файлов не прикреплено",
     "This is the folder Freehand was opened in: it stays": "Эту папку нельзя убрать: в ней открыт Freehand",
@@ -1638,8 +1654,7 @@ window.freehandRu = (() => {
     [/^Retrying request (\d+\/\d+)$/, "Повтор запроса $1"],
     [/^Retrying empty reply (\d+\/\d+)$/, "Повтор после пустого ответа $1"],
     [/^Changes since “([\s\S]*)”$/, "Изменения после «$1»"],
-    [/^(\d+) files? · $/, "Файлов: $1 · "],
-    [/^ since “([\s\S]*)”$/, " после «$1»"],
+    [/^(\d+) files? ·$/, "Файлов: $1 ·"],
     [/^(\d+) commands?$/, "Команд: $1"],
     [/^(\d+) stopped$/, "Остановлено: $1"],
     [/^Ran (\d+) commands?$/, "Выполнено команд: $1"],
@@ -1732,7 +1747,7 @@ window.freehandRu = (() => {
     [/^(\d+) items?, about ([\d.,KMB]+) tokens\.$/, "Элементов: $1. Токенов: около $2."],
     [/^Showing (\d+) of (\d+) items\.$/, "Показано элементов: $1 из $2."],
     [/^(\d+) files excluded from this checkpoint\.$/, "Файлов вне этой контрольной точки: $1."],
-    [/^since “([\s\S]+)”$/, "с сообщения «$1»"],
+    [/^since “([\s\S]+)”$/, "после «$1»"],
     [/^Revert (.+)\?$/, "Восстановить $1?"],
     [new RegExp(
       "^Back as it was since your last message\\. The other files keep their changes; the model is told with your " +
@@ -1828,6 +1843,13 @@ window.freehandRu = (() => {
       "Резерв: введите целое число от $1 до 9 007 199 254 740 991."],
     [/^Keep recent: enter a whole number between ([01]) and 9007199254740991\.$/,
       "Сохранять последние сообщения: введите целое число от $1 до 9 007 199 254 740 991."],
+    [new RegExp(
+      "^(.+): only images and text files go with a message here\\. Put it in the project and mention " +
+      "it with @, or attach it as a local file in the desktop app$"),
+      "$1: здесь можно прикреплять только изображения и текстовые файлы. Поместите файл в проект и укажите его " +
+      "через @ или прикрепите как локальный файл в настольном приложении."],
+    [/^Too large · limit (\d+)(?:[.,]0)? (B|KB|MB)$/, "Файл слишком большой. Ограничение: $1 $2"],
+    [/^Too large · limit (\d+)[.,](\d+) (KB|MB)$/, "Файл слишком большой. Ограничение: $1,$2 $3"],
     [/^(.+): Unsupported item type$/, "$1: этот тип вложений не поддерживается."],
     [/^(.+): Not a text file$/, "$1: это не текстовый файл."],
     [/^(.+): invalid image$/, "$1: некорректное изображение."],
@@ -1839,9 +1861,7 @@ window.freehandRu = (() => {
   ];
   const plural = new Intl.PluralRules("ru");
   const errors = { one: "ошибка", few: "ошибки", many: "ошибок" };
-  function translate(source) {
-    const key = source.trim();
-    if (Object.hasOwn(labels, source)) return labels[source];
+  function translate(key) {
     if (Object.hasOwn(labels, key)) return labels[key];
     const failed = /^(· )?(\d+) failed$/.exec(key);
     if (failed) return `${failed[1] || ""}${failed[2]} ${errors[plural.select(Number(failed[2]))]}`;
@@ -1850,5 +1870,12 @@ window.freehandRu = (() => {
     for (const [pattern, text] of rules) if (pattern.test(key)) return key.replace(pattern, text);
     return null;
   }
-  return translate;
+  return (source) => {
+    // Counters, inline badges and excerpts can share a line across adjacent text nodes.
+    const key = source.trim();
+    if (!key) return null;
+    if (key !== source && Object.hasOwn(labels, source)) return labels[source];
+    const text = translate(key);
+    return text && key !== source ? source.replace(key, () => text) : text;
+  };
 })();

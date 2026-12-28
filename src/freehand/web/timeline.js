@@ -80,6 +80,21 @@ function conversationTimeline(log, beforeJump, loadThrough) {
     }
     jumpFrame = requestAnimationFrame(step);
   }
+  function turnLabel(start, end = start) {
+    const ru = document.documentElement.lang === "ru";
+    const name = start === end ? (ru ? "Запрос" : "Turn") : (ru ? "Запросы" : "Turns");
+    const range = start === end ? start + 1 : `${start + 1}–${end + 1}`;
+    return `${name} ${range}: ${turns[start].text}`;
+  }
+  // Language changes don't rebuild the rail. Only the labels change, not the quoted messages.
+  new MutationObserver(() => {
+    rail.setAttribute("aria-label", freehandLabel("Conversation turns"));
+    preview.setAttribute("aria-label", freehandLabel("Conversation preview"));
+    for (const button of marks.children) {
+      button.setAttribute("aria-label", turnLabel(+button.dataset.start, +button.dataset.end));
+    }
+    if (anchor) show(anchor, +anchor.dataset.start, +anchor.dataset.end);
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
   function show(button, start, end) {
     clearTimeout(closeTimer);
     hide();
@@ -109,7 +124,7 @@ function conversationTimeline(log, beforeJump, loadThrough) {
         row.type = "button";
         row.append(make("span", "timeline-time", time(turns[i]) || `${i + 1}`),
           make("span", "timeline-excerpt", turns[i].text));
-        row.setAttribute("aria-label", `Turn ${i + 1}: ${turns[i].text}`);
+        row.setAttribute("aria-label", turnLabel(i));
         row.addEventListener("click", () => jump(i));
         list.append(row);
       }
@@ -123,8 +138,7 @@ function conversationTimeline(log, beforeJump, loadThrough) {
     button.type = "button";
     button.dataset.start = start;
     button.dataset.end = end;
-    button.setAttribute("aria-label", start === end ? `Turn ${start + 1}: ${turns[start].text}`
-      : `Turns ${start + 1}–${end + 1}: ${turns[start].text}`);
+    button.setAttribute("aria-label", turnLabel(start, end));
     button.setAttribute("aria-controls", preview.id);
     button.setAttribute("aria-expanded", "false");
     button.addEventListener("mouseenter", () => show(button, start, end));

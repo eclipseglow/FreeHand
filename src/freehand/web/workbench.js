@@ -2636,12 +2636,18 @@
       const sizes = [...new Set([12, 13, 14, 15, 16, 17, 18, 20, 22, px])].sort((a, b) => a - b);
       const fontSize = select(sizes.map((n) => [String(n), `${n} px`]), String(px), (v) => change("size", Number(v)));
       const language = select([["en", "English"], ["zh", "简体中文"], ["ru", "Русский"]], prefs.language, (v) => {
+        const focused = document.activeElement === language;
         change("language", v);
         drawModel();
         drawSessions();
-        if (active(body)) open("appearance");
+        if (active(body)) {
+          open("appearance");
+          // Rebuilding the translated options must not end keyboard navigation after a single key.
+          if (focused) settingsHost.querySelector(".language-picker")?.focus();
+        }
       });
       font.setAttribute("aria-label", "Font"); fontSize.setAttribute("aria-label", "Font size");
+      language.className = "language-picker";
       language.setAttribute("aria-label", "Language");
       body.append(el("h3", "", tr("Theme and spacing", "主题与间距")),    // the page itself is "Appearance"
         card(tr("Theme", "主题"), tr("System follows your computer's light or dark setting",

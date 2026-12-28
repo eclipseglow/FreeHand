@@ -2245,7 +2245,7 @@ function showEvent(ev) {
     case "interrupt":
       closeBlocks();
       endGroup();
-      add(el("div", "receipt", "Stopped"));
+      add(el("div", "receipt interruption", "Stopped"));
       break;
     case "stopping":
       setStopping(true);
@@ -2271,7 +2271,7 @@ function showEvent(ev) {
       if (!view.replaying) catchUpReplies();
       if (cut) {                                      // what it had written stays in the conversation, for it too
         cut.classList.add("cut");
-        cut.after(el("div", "note", ev.kept ? "Stopped mid-reply: the model has what it wrote so far."
+        cut.after(el("div", "note interruption", ev.kept ? "Stopped mid-reply: the model has what it wrote so far."
           : "Stopped mid-reply: the model does not keep this part, and it is gone on a reload."));
       }
       if (view.tool) { endTool(view.tool, { ok: false, status: "stopped", output: view.tool.live }); view.tool = null; }
@@ -2291,7 +2291,9 @@ function showEvent(ev) {
       const text = good ? "" : ev.summary || ENDINGS[ev.status] || "The turn failed.";
       if (text) {
         const failed = ev.status !== "interrupted";
-        const receipt = add(el("div", "receipt " + (failed ? "err" : "")));
+        const receipt = add(el("div", "receipt"));
+        if (failed) receipt.classList.add("err");
+        else if (!ev.summary) receipt.classList.add("interruption");
         if (failed) {                                   // the mark alone is red: a paragraph of red is hard to read
           const mark = el("span", "mark");
           mark.append(icon("alert"));
@@ -3537,7 +3539,10 @@ function drawModel() {
   const detail = !(next.model || next.reasoning_effort) ? "Model and reasoning effort"
     : view.state ? "Set when the model is done, for your next message" : "For the session your message starts";
   const hint = document.documentElement.lang === "ru" ? window.freehandLabel(detail) : detail;
-  chip.title = [model, source, hint, view.state?.account || ""].filter(Boolean).join("\n");
+  const account = view.state?.account || "";
+  const login = account === "Not signed in: sign in under Settings, or set OPENAI_API_KEY"
+    ? window.freehandLabel(account) : account;
+  chip.title = [model, source, hint, login].filter(Boolean).join("\n");
   chip.append(icon("down"));
   // whose plan or key the open conversation uses (or a new one would), beside Settings where it is changed
   drawService(from.service || "");
@@ -6303,8 +6308,19 @@ function closeDrawer() {
 }
 
 // Overview counts use the same checkpoint as Undo and the Changes panel, not the repository's working-tree count.
-const since = (label) => (label ? `since “${label.length > 60 ? label.slice(0, 59) + "…" : label}”`
-  : "since your last message");
+// Keep a long multiline message from pushing the files out of the undo dialog.
+function changeExcerpt(label) {
+  const line = (label || "").trim().replace(/\s+/g, " ");
+  if (line.length <= 60) return line;
+  const parts = new Intl.Segmenter().segment(line);
+  let count = 0, cut = 0;
+  for (const { index } of parts) {
+    if (++count === 60) cut = index;
+    if (count > 60) return line.slice(0, cut) + "…";
+  }
+  return line;
+}
+const since = (label) => label ? `since “${changeExcerpt(label)}”` : "since your last message";
 let changesRequest = 0;
 function setChanges(data) {
   changesRequest += 1;
@@ -6502,8 +6518,9 @@ const undo = guard(async () => {
   const lines = data.files.map((f) => `${verbs[f.status] || f.status}  ${f.path}`);
   const listing = el("div", "files-list raw", lines.join("\n"));
   listing.style.whiteSpace = "pre";
-  const about = `The files go back to how they were before “${data.label}”. `
-    + "The model is told with your next message.";
+  const excerpt = changeExcerpt(data.label);
+  const before = excerpt ? `“${excerpt}”` : "your last message";
+  const about = `The files go back to how they were before ${before}. The model is told with your next message.`;
   const sure = await confirmDialog("Undo these changes?", about, "Yes, restore these files", { extra: listing });
   if (!sure) return;
   const done = await api(at("undo"), {});

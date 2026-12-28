@@ -59,6 +59,11 @@ def test_russian_usage_and_context(client, chrome_page):
                      "return document.querySelector('.usage-tip span').textContent;})") == [
         "январь", "февраль", "март", "апрель", "май", "июнь",
         "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"]
+    for width in (921, 320):
+        page.set_viewport(width, 780)
+        assert page.eval("[...document.querySelectorAll('.usage-stat span')]"
+                         ".every(n => n.scrollWidth <= n.clientWidth + 1)")
+    page.set_viewport(1280, 1150)
     page.eval("void freehandWorkbench.open('compaction')")
     page.wait_for("$('dialog').textContent.includes('модель сама управляет контекстом')")
     assert page.eval("$('dialog').textContent.includes('На создание сводки расходуются токены')")

@@ -606,10 +606,21 @@
     + ".receipt .said,.data-table,.preview-markdown";
   const roots = "#side,#head,#drawer,#dialog,dialog,.pop,#findbar,#dock,#notice,#toasts,.termdock,#log .welcome,"
     + "#log details.work > summary,#log .turn > summary,#log .step.asked > summary,#log .retry-status,"
-    + "#log .asked-skipped,"
+    + "#log .asked-skipped,#log .interruption,"
     + "#log .transport-warning,#log .foot,#log .ctx,#log .tag,#log .chip,#log .receipt.err,#latest";
   const pending = new Set();
-  function update(regions, previous = language) {
+  // Text and attribute nodes can spend multiple language changes in a detached preview.
+  // Reuse the source only while the last translation is still there; the app can set a new tooltip at any time.
+  function localize(node) {
+    const now = node.nodeValue;
+    const saved = originals.get(node);
+    const source = saved?.value === now ? saved.source : now;
+    const value = translate(source, language) || source;
+    if (value !== source) originals.set(node, { source, value });
+    else if (saved) originals.delete(node);
+    if (now !== value) node.nodeValue = value;
+  }
+  function update(regions) {
     for (const root of regions) {
       if (!root.isConnected) continue;
       // A closed drawer keeps its previews mounted. Opening it updates the header and schedules another pass.
@@ -618,28 +629,20 @@
       while (walker.nextNode()) {
         const node = walker.currentNode;
         if (node.parentElement?.closest(excluded)) continue;
-        let source = originals.get(node) || node.nodeValue;
-        if (node.nodeValue !== source && node.nodeValue !== translate(source, previous)) source = node.nodeValue;
-        const value = translate(source, language) || source;
-        if (value !== source) originals.set(node, source);
-        else originals.delete(node);
-        if (node.nodeValue !== value) node.nodeValue = value;
+        localize(node);
       }
       for (const node of root.querySelectorAll("[placeholder],[aria-label],[title]")) {
         if (node.closest(excluded)) continue;
         for (const key of ["placeholder", "aria-label", "title"]) {
           if (key === "title" && node.matches("#sessions .row,#sessions .proj-head")) continue;
-          const originalKey = "data-i18n-" + key;
-          const now = node.getAttribute(key);
-          let original = node.getAttribute(originalKey) || now;
-          // set anew by the page since (a tooltip that says what is current): that is the original now
-          if (now !== null && now !== original && now !== translate(original, previous)) original = now;
-          if (original === null) continue;
-          const value = translate(original, language) || original;
-          if (value === original) {
-            if (node.hasAttribute(originalKey)) node.removeAttribute(originalKey);
-          } else if (node.getAttribute(originalKey) !== original) node.setAttribute(originalKey, original);
-          if (now !== value) node.setAttribute(key, value);
+          if (key === "title" && node.matches("#thumbs .file.bad")) {
+            // Mirror the localized error, never interpret a filename as a label.
+            const title = node.querySelector(".raw").textContent + " · " + node.querySelector("small").textContent;
+            if (node.title !== title) node.title = title;
+            continue;
+          }
+          const attr = node.getAttributeNode(key);
+          if (attr) localize(attr);
         }
       }
     }
@@ -670,9 +673,8 @@
   observer.observe(document.body, { childList: true, subtree: true, characterData: true,
     attributeFilter: ["placeholder", "aria-label", "title"] });
   window.freehandLanguage = (value) => {
-    const previous = language;
     language = value;
     document.documentElement.lang = value === "zh" ? "zh-CN" : value === "ru" ? "ru" : "en";
-    update(document.querySelectorAll(roots), previous);
+    update(document.querySelectorAll(roots));
   };
 })();

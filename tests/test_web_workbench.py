@@ -148,7 +148,64 @@ def test_russian_file_names_and_cells_are_not_labels(client, chrome_page):
     assert page.eval("$('settings').textContent") == 'Настройки'
     assert page.eval("$('thumbs').querySelector('.file > span:nth-child(2)').textContent") == 'Search'
     assert page.eval("[...$('drawer').querySelectorAll('td')].map(n => n.textContent)") == ['Search', 'Save']
+    # A cached table can be detached by another panel while the language changes twice.
+    page.eval("void showChanges()")
+    page.wait_for("view.drawer === 'changes'")
+    page.eval("freehandLanguage('zh'); freehandLanguage('en')")
+    page.eval("previewFile(view.session, 'data.csv')")
+    page.wait_for("!$('drawer').hidden && $('drawer').innerText.includes('Read only')")
+    assert page.eval("[...$('drawer').querySelectorAll('td')].map(n => n.textContent)") == ['Search', 'Save']
     assert page.eval("view.files[0].text") == 'Copy'
+    assert not page.exceptions
+
+
+def test_russian_rejected_attachments_keep_original_filenames(client, chrome_page):
+    page = chrome_page
+    sid = create(client)
+    start(page, client, sid)
+    page.eval(r"""freehandLanguage('ru'); attach([
+        new File(['test'], 'Search $1 🧪.pdf', {type:'application/pdf'}),
+        new File(['a\x00b'], 'Copy.txt', {type:'text/plain'}),
+        new File([new Uint8Array(TEXT_MAX + 1)], 'Save $1.txt', {type:'text/plain'})])""")
+    page.wait_for("$('toasts').innerText.includes('Search $1 🧪.pdf: здесь можно прикреплять только изображения')")
+    page.wait_for("$('thumbs').innerText.includes('Это не текстовый файл')")
+    titles = "[...$('thumbs').querySelectorAll('.bad')].map(n => n.title)"
+    pdf, binary, large = page.eval(titles)
+    assert pdf == 'Search $1 🧪.pdf · Нужен путь к локальному файлу'
+    assert binary == 'Copy.txt · Это не текстовый файл'
+    assert large.startswith('Save $1.txt · Файл слишком большой. Ограничение: ')
+    page.eval("freehandLanguage('en')")
+    assert page.eval(titles)[1] == 'Copy.txt · Not a text file'
+    assert not page.exceptions and client.hub.controller(sid).agent.meta['model_calls'] == 0
+
+
+def test_language_picker_retains_keyboard_focus(client, chrome_page):
+    from browser_ui import key
+
+    page = chrome_page
+    start(page, client, create(client))
+    page.eval("void openSettings('appearance')")
+    picker = "document.querySelector('dialog.settings select:has(option[value=ru])')"
+    page.wait_for(f"Boolean({picker})")
+    page.eval(f"{picker}.focus()")
+    for press, lang in [('End', 'ru'), ('ArrowUp', 'zh-CN'), ('Home', 'en')]:
+        key(page, press)
+        page.wait_for(f"document.documentElement.lang === '{lang}'")
+        assert page.eval(f"document.activeElement === {picker}")
+    assert not page.exceptions
+
+
+def test_russian_interruption_keeps_the_partial_answer_literal(client, chrome_page):
+    page = chrome_page
+    start(page, client, create(client))
+    page.eval("""freehandLanguage('ru'); show({type:'user',n:0,text:'Check this'});
+        show({type:'model_call',turn:1}); show({type:'text',delta:'Stopped'});
+        show({type:'turn_end',status:'interrupted',kept:true})""")
+    page.wait_for("log.querySelector('.receipt')?.textContent === 'Остановлено'")
+    assert page.eval("log.querySelector('.say.cut').dataset.raw") == 'Stopped'
+    assert page.eval("log.querySelector('.note').textContent").startswith('Ответ прерван.')
+    page.eval("freehandLanguage('en')")
+    assert page.eval("log.querySelector('.note').textContent").startswith('Stopped mid-reply:')
     assert not page.exceptions
 
 
