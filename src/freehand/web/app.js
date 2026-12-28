@@ -5249,11 +5249,16 @@ async function attachStored(names) {
   }
 }
 
+$("outbox").addEventListener("scroll", () => {
+  if ($("outbox").contains(view.menuFrom)) closeMenus();
+});
+
 function syncOutbox() {
   const box = $("outbox");
   // Keep focused controls and expanded details attached across routine state refreshes.
   for (const node of [...box.children]) if (!view.waiting.includes(node)) node.remove();
   view.waiting.forEach((node, i) => { if (box.children[i] !== node) box.insertBefore(node, box.children[i] || null); });
+  if (view.menuFrom?.matches(".queue-effort") && !view.menuFrom.isConnected) leaveMenu();
   box.hidden = !view.waiting.length;
 }
 
@@ -5361,13 +5366,43 @@ function waitingNode(entry) {
   return node;
 }
 
+function syncQueueEffort(node, entry, offered) {
+  let button = node.querySelector(".queue-effort");
+  if (!entry.id || entry.mode !== "queue" || !entry.reasoning_effort || !offered?.length) {
+    button?.remove();
+    return;
+  }
+  if (!button) {
+    button = el("button", "queue-effort");
+    button.type = "button";
+    button.setAttribute("aria-haspopup", "menu");
+    button.setAttribute("aria-expanded", "false");
+    button.addEventListener("click", () => pickEffort(button, button.dataset.effort, (effort) => {
+      // Only queue events update the row. A late HTTP reply must not restore a delivered message.
+      button.focus();
+      return api(at("queue-effort"), { queue_id: node.dataset.id, reasoning_effort: effort });
+    }));
+    node.lastElementChild.before(button);
+  }
+  const level = fitEffort(entry.reasoning_effort, offered);
+  if (level === button.dataset.effort && offered.join() === button.dataset.offered) return;
+  if (button === view.menuFrom) leaveMenu();
+  const label = effortName(level, offered);
+  button.dataset.effort = level;
+  button.dataset.offered = offered.join();
+  button.setAttribute("aria-label", `Reasoning effort: ${label}`);
+  button.replaceChildren(label, icon("down"));
+}
+
 function syncWaiting(state) {
   if (state && !Array.isArray(state.queued_messages) && !Array.isArray(state.queued)) return;
   const entries = state?.queued_messages || (state?.queued || []).map((text) => ({ text }));
   const previous = [...view.waiting];
   view.waiting = entries.map((entry) => {
     const i = previous.findIndex((n) => entry.id ? n.dataset.id === entry.id : n.dataset.text === entry.text);
-    return i < 0 ? waitingNode(entry) : previous.splice(i, 1)[0];
+    const node = i < 0 ? waitingNode(entry) : previous.splice(i, 1)[0];
+    syncQueueEffort(node, entry, state.efforts);
+    return node;
   });
   syncOutbox();
 }
@@ -6217,12 +6252,16 @@ function pickModelAndEffort() {
   });
 }
 
-function pickEffort(anchor) {
+function pickEffort(anchor, current = effortNow(), choose = null) {
   const offered = effortsFor(modelNow());
   if (!offered.length) { toast(`The reasoning effort of ${modelNow()} is set by the model`); return; }
   popMenu(anchor, ["reasoning effort", ...offered.map((effort) => [
     effortName(effort, offered).toLowerCase(),
-    guard(async () => { await setEffort(effort); input.focus(); }), "", "", effort === effortNow()])]);
+    guard(async () => {
+      if (choose) return choose(effort);
+      await setEffort(effort);
+      input.focus();
+    }, true), "", "", effort === current])]);
 }
 
 // ---- the drawer: changes, context ---------------------------------------------------------------------------------

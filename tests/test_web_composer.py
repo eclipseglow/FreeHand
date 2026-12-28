@@ -370,6 +370,88 @@ def queue_text(page, text):
     page.wait_for("view.waiting.length > 0")
 
 
+def test_queued_effort_follows_the_message_across_reload_and_composer_changes(page, queued_session):
+    page.eval("setEffort('medium')")
+    queue_text(page, "same")
+    queue_text(page, "same")
+    queued_session.send("same", mode="steer")
+    page.wait_for("view.waiting.length === 3")
+    levels = "[...document.querySelectorAll('#outbox .queue-effort')].map(b => b.textContent)"
+    assert page.eval(levels) == ["Medium", "Medium"]
+    ui.click(page, "#outbox .queued:nth-child(2) .queue-effort")
+    assert page.eval("document.querySelector('.pop [aria-checked=true]').textContent") == "medium"
+    ui.click(page, ".pop button:first-of-type")
+    page.wait_for(f"{levels}[1] === 'Low'")
+    page.eval("setEffort('xhigh')")
+    reload_session(page, queued_session.dir.name)
+    page.wait_for("view.waiting.length === 3")
+    assert page.eval(levels) == ["Medium", "Low"]
+    assert page.eval("effortNow()") == "xhigh"
+    ui.click(page, "#outbox .link")
+    page.wait_for("view.waiting.length === 2")
+    assert page.eval(levels) == ["Low"]
+
+
+def test_queue_effort_keyboard_preserves_expanded_text_and_closes_on_withdrawal(page, queued_session):
+    page.set_viewport(375, 750)
+    queue_text(page, "修复 🐛 " * 80)
+    ui.click(page, "#outbox summary")
+    page.eval("document.querySelector('#outbox .queue-effort').focus()")
+    ui.key(page, "Enter")
+    page.wait_for("document.activeElement.matches('.pop')")
+    ui.key(page, "Home")
+    ui.key(page, "Enter")
+    page.wait_for("document.querySelector('#outbox .queue-effort').textContent === 'Low'")
+    assert page.eval("document.activeElement.matches('.queue-effort') && !!$('outbox').querySelector('details[open]')")
+    assert page.eval("$('outbox').scrollWidth <= $('outbox').clientWidth")
+    ui.key(page, "Enter")
+    page.wait_for("document.activeElement.matches('.pop')")
+    queued_session.unqueue("", queued_session.waiting[0]["id"])
+    page.wait_for("$('outbox').hidden && !document.querySelector('.pop')")
+    assert page.eval("document.activeElement === input")
+
+
+def test_queue_effort_tracks_the_model_and_closes_when_its_row_scrolls_away(page, queued_session, monkeypatch):
+    monkeypatch.setattr("freehand.modelmetadata.bundled_efforts",
+                        lambda: {"api.openai.com": {"limited": "low high", "fixed": ""}})
+    page.set_viewport(390, 600)
+    page.eval("applyTheme('light'); setEffort('xhigh')")
+    for i in range(12):
+        queued_session.send(f"Question {i}", mode="queue")
+    page.wait_for("view.waiting.length === 12")
+    ui.click(page, "#outbox .queue-effort")
+    page.wait_for("document.activeElement.matches('.pop')")
+    page.eval("$('outbox').scrollTop = $('outbox').scrollHeight")
+    page.wait_for("$('outbox').scrollTop > 0 && !document.querySelector('.pop')")
+    page.eval("chooseModel('limited')")
+    assert page.eval("document.querySelector('#outbox .queue-effort').textContent") == "High"
+    ui.click(page, "#outbox .queued:last-child .queue-effort")
+    assert page.eval("[...document.querySelectorAll('.pop button')].map(b => b.textContent)") == ["low", "high"]
+    page.set_viewport(900, 700)
+    page.wait_for("!document.querySelector('.pop')")
+    page.eval("chooseModel('fixed')")
+    assert page.eval("!document.querySelector('#outbox .queue-effort') && view.waiting.length === 12")
+
+
+def test_rejected_effort_edit_keeps_the_queued_image_and_draft(page, queued_session, monkeypatch):
+    from freehand.control import ControlError
+
+    def reject(queue_id, effort):
+        raise ControlError("Cannot change this message.")
+
+    monkeypatch.setattr(queued_session, "set_queue_effort", reject)
+    page.eval("setEffort('medium')")
+    queued_session.send("", [("shot.png", b"\x89PNG\r\n\x1a\nimage")], mode="queue")
+    page.wait_for("!!document.querySelector('#outbox .queue-effort')")
+    page.eval("input.value = 'new draft'")
+    ui.click(page, "#outbox .queue-effort")
+    ui.click(page, ".pop button:first-of-type")
+    page.wait_for("$('notice').textContent.includes('Cannot change this message.')")
+    assert page.eval("document.querySelector('#outbox .queue-effort').textContent") == "Medium"
+    assert page.eval("input.value === 'new draft' && !!document.querySelector('#outbox img')")
+    assert queued_session.waiting[0]["reasoning_effort"] == "medium"
+
+
 def test_pending_message_stays_below_streaming_work_and_expands_full_text(page, queued_session):
     text = "A further question:\n\nSecond paragraph, including <script>literal text</script>.\nLast line."
     queue_text(page, text)

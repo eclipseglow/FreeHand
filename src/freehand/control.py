@@ -321,6 +321,7 @@ class Controller:
         self.worker: threading.Thread | None = None
         self.queued: list[str] = []
         self.waiting: list[dict[str, Any]] = []
+        self._chat_effort: str | None = None  # while a queued turn uses its own level
         self.deferred: list[tuple[str, list[tuple[str, bytes]]]] = []
         self.shell_proc: list[Any] | None = None       # the `!command` running, for Esc to stop
         self.shell_cancel: threading.Event | None = None
@@ -450,13 +451,14 @@ class Controller:
         info = session.info(self.dir)
         with self.lock:
             queued, waiting = list(self.queued), list(self.waiting)
+            effort = self._chat_effort or cfg.get("reasoning_effort")
         return {"id": self.dir.name, "title": info.get("title") or "", "cwd": str(self.cwd), "busy": self.busy,
                 "project": session.project_path(info), "stopping": self.stopping,
                 "retry": self.retry, "transport_notice": self.transport_notice,
                 "elsewhere": bool(self.elsewhere and not self.busy),
                 "pinned": bool(info.get("pinned")), "archived": bool(info.get("archived")),
                 "image_max_bytes": attachments.budget(cfg),
-                "model": cfg.get("model"), "reasoning_effort": cfg.get("reasoning_effort"),
+                "model": cfg.get("model"), "reasoning_effort": effort,
                 "efforts": session.model_efforts(cfg, self.pending.get("model") or cfg.get("model")),
                 "compaction": cfg.get("compaction"), "progress_updates": cfg.get("progress_updates") is True,
                 "next_question": cfg.get("next_question") is True, "suggestion_turn": self.suggestion_turn,
@@ -712,8 +714,14 @@ class Controller:
                 attachments = [{"name": name, "picture": export.store_image(self.dir / ".state" / "queue", data).name}
                                for name, data in images or []]
                 self.queued.append(text)
-                self.waiting.append({"id": uuid.uuid4().hex, "text": text, "mode": mode, "images": attachments})
+                entry = {"id": uuid.uuid4().hex, "text": text, "mode": mode, "images": attachments}
+                self.waiting.append(entry)
                 if mode == "queue":
+                    cfg = self.agent.cfg
+                    offered = session.model_efforts(cfg, self.pending.get("model"))
+                    if offered:
+                        effort = self.pending.get("reasoning_effort") or self._chat_effort or cfg["reasoning_effort"]
+                        entry["reasoning_effort"] = session.fit_effort(effort, offered)
                     self.deferred.append((text, list(images or [])))
                 else:
                     self.agent.queue_message(text, [p for p in parts if p])
@@ -747,6 +755,19 @@ class Controller:
         if entry is not None and text in self.queued:
             self.queued.remove(text)
         return entry
+
+    def set_queue_effort(self, queue_id: str, effort: str) -> None:
+        with self.lock:
+            for i, entry in enumerate(self.waiting):
+                if entry["id"] != queue_id or entry["mode"] != "queue":
+                    continue
+                if effort not in session.model_efforts(self.agent.cfg, self.pending.get("model")):
+                    raise ControlError("Choose a reasoning effort supported by this model.")
+                # Earlier queue snapshots may still be in the event replay buffer.
+                self.waiting[i] = {**entry, "reasoning_effort": effort}
+                self.emit({"type": "queue_changed", "state": self.state()})
+                return
+            raise ControlError("This message is no longer waiting for a separate turn.")
 
     def unqueue(self, text: str, queue_id: str = "") -> None:
         """An ID identifies a particular follow-up even when several have identical text."""
@@ -799,8 +820,9 @@ class Controller:
         finished = False
         try:
             message: str | Resume | None = text
+            effort = None
             while message:
-                if not self.turn(message, images):
+                if not self._turn_with_effort(message, images, effort):
                     break
                 with self.lock:
                     # Apply the choice before taking a follow-up so a failed switch can return it unsent.
@@ -822,6 +844,7 @@ class Controller:
                         parts = [p for p in parts if p]
                     if message:
                         entry = self.forget_waiting(message, mode)
+                        effort = entry.get("reasoning_effort") if entry else None
                         if changed:
                             self.emit({"type": "queue_changed", "state": self.state()})
                         self.emit({"type": "user", "text": message, "images": len(images),
@@ -836,6 +859,23 @@ class Controller:
             if not finished:
                 with self.lock:
                     self._finish_work()
+
+    def _turn_with_effort(self, message: str | Resume, images: list[tuple[str, bytes]], effort: str | None) -> bool:
+        # A queued choice belongs to the whole turn, not to the session or messages queued while it runs.
+        cfg = self.agent.cfg
+        offered = session.model_efforts(cfg) if effort else []
+        level = session.fit_effort(effort, offered) if offered else None
+        if not level or level == cfg["reasoning_effort"]:
+            return self.turn(message, images)
+        with self.lock:
+            self._chat_effort = cfg["reasoning_effort"]
+            cfg["reasoning_effort"] = level
+        try:
+            return self.turn(message, images)
+        finally:
+            with self.lock:
+                cfg["reasoning_effort"] = self._chat_effort
+                self._chat_effort = None
 
     def _finish_work(self, problem: str | None = None) -> None:
         if self.tail:
