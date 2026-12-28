@@ -392,6 +392,20 @@ def test_queued_effort_follows_the_message_across_reload_and_composer_changes(pa
     assert page.eval(levels) == ["Low"]
 
 
+@pytest.mark.parametrize("motion", ["no-preference", "reduce"])
+def test_queue_effort_arrow_follows_the_menu_and_a_second_click_closes_it(page, queued_session, motion):
+    page.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": motion}]})
+    queue_text(page, "review")
+    button = "#outbox .queue-effort"
+    arrow = f"document.querySelector('{button} svg')"
+    ui.click(page, button)
+    page.wait_for(f"new DOMMatrix(getComputedStyle({arrow}).transform).a === -1")
+    assert page.eval(f"getComputedStyle({arrow}).transitionDuration === '0s'") == (motion == "reduce")
+    ui.click(page, button + " svg")
+    assert page.eval("!document.querySelector('.pop') && document.activeElement.matches('.queue-effort')")
+    page.wait_for(f"getComputedStyle({arrow}).transform === 'none'")
+
+
 def test_queue_effort_keyboard_preserves_expanded_text_and_closes_on_withdrawal(page, queued_session):
     page.set_viewport(375, 750)
     queue_text(page, "修复 🐛 " * 80)

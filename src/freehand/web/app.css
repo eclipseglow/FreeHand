@@ -2117,6 +2117,10 @@ dialog:not(.settings):not(.rewind-dialog) .row .btn.danger:hover { background: c
 #outbox .queue-effort { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--ink); }
 #outbox .queue-effort svg { width: 12px; height: 12px; color: var(--muted); }
 #outbox .queue-effort:hover svg, #outbox .queue-effort[aria-expanded=true] svg { color: inherit; }
+#outbox .queue-effort[aria-expanded=true] svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: no-preference) {
+  #outbox .queue-effort svg { transition: transform .15s ease; }
+}
 #outbox .link { flex-shrink: 0; }
 #outbox .pics img { height: 64px; }
 
