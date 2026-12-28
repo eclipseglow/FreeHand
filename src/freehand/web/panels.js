@@ -2,8 +2,7 @@
 // These are the person's actions: none runs a model or adds a tool to its context.
 (() => {
   const T = window.FreehandTerminal;
-  const zh = () => document.documentElement.lang === "zh-CN";
-  const tr = (en, cn) => (zh() && cn ? cn : en);
+  const tr = window.freehandLabel;
   let summary = null, summaryFor = "", summaryReq = 0, scripts = [], scriptsFor = "";
   let scriptsRevision = 0;
 

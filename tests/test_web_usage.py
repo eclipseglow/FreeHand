@@ -28,9 +28,45 @@ FAKE_USAGE = """(() => {
 })()"""
 
 
+def start_usage(page, client):
+    # Make the dollar amounts deterministic and exercise Russian formatting on a non-Russian system.
+    page.call("Emulation.setLocaleOverride", {"locale": "en_US"})
+    start(page, client, wb.create(client))
+
+
+def test_russian_usage_and_context(client, chrome_page):
+    page = chrome_page
+    start_usage(page, client)
+    page.set_viewport(1280, 1150)
+    page.eval(FAKE_USAGE)
+    page.eval("freehandLanguage('ru'); void openSettings('usage')")
+    page.wait_for("Boolean(document.querySelector('.usage-chart .axis'))")
+    assert page.eval("$('dialog').textContent.includes('Все расходы на чат учитываются')")
+    assert page.eval("document.querySelector('.usage-ring .middle b').textContent") == "$161,00"
+    assert page.eval("document.querySelectorAll('.usage-stat b')[2].textContent") == "64,4M"
+    last = "document.querySelector('.usage-chart .axis span:last-child').textContent"
+    today = page.eval("new Date().toLocaleDateString('ru-RU', {month:'long', day:'numeric'})")
+    assert page.eval(last) == today
+    page.eval("document.querySelector('.hits > div:last-child').dispatchEvent(new MouseEvent('mouseenter'))")
+    assert page.eval("document.querySelector('.usage-tip span').textContent") == today
+    click(page, "dialog.settings .usage-head .seg button:nth-child(2)")
+    page.wait_for("document.querySelectorAll('.usage-chart .hits > div').length === new Date().getDate()")
+    assert page.eval(last) == today
+    click(page, "dialog.settings .usage-head .seg button:nth-child(3)")
+    page.wait_for("document.querySelector('.usage-chart .axis span').textContent === 'январь'")
+    assert page.eval("[...document.querySelectorAll('.usage-chart .hits > div')].map(b => {"
+                     "b.dispatchEvent(new MouseEvent('mouseenter'));"
+                     "return document.querySelector('.usage-tip span').textContent;})") == [
+        "январь", "февраль", "март", "апрель", "май", "июнь",
+        "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"]
+    page.eval("void freehandWorkbench.open('compaction')")
+    page.wait_for("$('dialog').textContent.includes('модель сама управляет контекстом')")
+    assert page.eval("$('dialog').textContent.includes('На создание сводки расходуются токены')")
+    assert not page.exceptions
+
+
 def test_usage_page_leads_with_the_total_and_shows_each_models_share(client, chrome_page):
-    sid = wb.create(client)
-    start(chrome_page, client, sid)
+    start_usage(chrome_page, client)
     chrome_page.set_viewport(1280, 1150)
     chrome_page.eval(FAKE_USAGE)
     chrome_page.eval("void openSettings('usage')")
@@ -79,8 +115,7 @@ def test_usage_page_leads_with_the_total_and_shows_each_models_share(client, chr
 
 
 def test_usage_page_opens_on_the_service_in_use_and_keeps_a_plan_apart_from_money_spent(client, chrome_page):
-    sid = wb.create(client)
-    start(chrome_page, client, sid)
+    start_usage(chrome_page, client)
     mine = chrome_page.eval("view.state.service")
     assert mine
     chrome_page.eval("""(() => {

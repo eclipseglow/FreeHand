@@ -290,7 +290,9 @@
     [/^(\d+) files? changed$/, "$1 个文件有改动"], [/^(\d+) files?$/, "$1 个文件"],
     [/^(\d+) sessions?$/, "$1 个会话"], [/^(\d+)m$/, "$1 分钟"], [/^(\d+)h$/, "$1 小时"],
   ];
-  const translate = (source) => {
+  const translate = (source, lang) => {
+    if (lang === "ru") return window.freehandRu(source);
+    if (lang !== "zh") return null;
     const key = source.trim();
     if (zh[key]) return zh[key];
     for (const [re, to] of patterns) if (re.test(key)) return key.replace(re, to);
@@ -590,19 +592,24 @@
     [/^Not written yet\. Write (.+) and the model reads it at the start of every conversation\.$/,
       "尚未创建。写好 $1 后，模型会在每个会话开始时读取。"],
   );
+  // Inline labels in settings and panels have their own Chinese translations.
+  window.freehandLabel = (en, cn) => {
+    if (document.documentElement.lang === "ru" && typeof en === "string") return window.freehandRu(en) || en;
+    return document.documentElement.lang === "zh-CN" ? cn || en : en;
+  };
   const originals = new WeakMap();
   let language = "en", scheduled = false;
   // the conversation itself is never translated, only the chrome around it (the welcome page, the folded work's
   // summaries, the footers of replies)
   const excluded = "#log .say,#log .you,#log .step:not(.asked),code,pre,.math,textarea,.file-name,.commit-row,"
     + ".palette-option,#title,.terminal-screen,.d-body,.diagnostic,.model-status,#next-question-text,.raw,"
-    + ".receipt .said";
+    + ".receipt .said,.data-table,.preview-markdown";
   const roots = "#side,#head,#drawer,#dialog,dialog,.pop,#findbar,#dock,#notice,#toasts,.termdock,#log .welcome,"
     + "#log details.work > summary,#log .turn > summary,#log .step.asked > summary,#log .retry-status,"
     + "#log .asked-skipped,"
     + "#log .transport-warning,#log .foot,#log .ctx,#log .tag,#log .chip,#log .receipt.err,#latest";
   const pending = new Set();
-  function update(regions) {
+  function update(regions, previous = language) {
     for (const root of regions) {
       if (!root.isConnected) continue;
       // A closed drawer keeps its previews mounted. Opening it updates the header and schedules another pass.
@@ -612,26 +619,26 @@
         const node = walker.currentNode;
         if (node.parentElement?.closest(excluded)) continue;
         let source = originals.get(node) || node.nodeValue;
-        if (node.nodeValue !== source && node.nodeValue !== translate(source)) source = node.nodeValue;
-        const translated = translate(source);
-        if (!translated) continue;
-        originals.set(node, source);
-        const value = language === "zh" ? translated : source;
+        if (node.nodeValue !== source && node.nodeValue !== translate(source, previous)) source = node.nodeValue;
+        const value = translate(source, language) || source;
+        if (value !== source) originals.set(node, source);
+        else originals.delete(node);
         if (node.nodeValue !== value) node.nodeValue = value;
       }
       for (const node of root.querySelectorAll("[placeholder],[aria-label],[title]")) {
         if (node.closest(excluded)) continue;
         for (const key of ["placeholder", "aria-label", "title"]) {
+          if (key === "title" && node.matches("#sessions .row,#sessions .proj-head")) continue;
           const originalKey = "data-i18n-" + key;
           const now = node.getAttribute(key);
           let original = node.getAttribute(originalKey) || now;
           // set anew by the page since (a tooltip that says what is current): that is the original now
-          if (now !== null && now !== original && now !== translate(original)) original = now;
-          // a tooltip with a key in it ("Hide the sidebar (⌘B)") is found by pattern, as text is
-          const to = original === null ? null : translate(original);
-          if (!to) { if (node.hasAttribute(originalKey)) node.removeAttribute(originalKey); continue; }
-          if (node.getAttribute(originalKey) !== original) node.setAttribute(originalKey, original);
-          const value = language === "zh" ? to : original;
+          if (now !== null && now !== original && now !== translate(original, previous)) original = now;
+          if (original === null) continue;
+          const value = translate(original, language) || original;
+          if (value === original) {
+            if (node.hasAttribute(originalKey)) node.removeAttribute(originalKey);
+          } else if (node.getAttribute(originalKey) !== original) node.setAttribute(originalKey, original);
           if (now !== value) node.setAttribute(key, value);
         }
       }
@@ -663,8 +670,9 @@
   observer.observe(document.body, { childList: true, subtree: true, characterData: true,
     attributeFilter: ["placeholder", "aria-label", "title"] });
   window.freehandLanguage = (value) => {
+    const previous = language;
     language = value;
-    document.documentElement.lang = value === "zh" ? "zh-CN" : "en";
-    update(document.querySelectorAll(roots));
+    document.documentElement.lang = value === "zh" ? "zh-CN" : value === "ru" ? "ru" : "en";
+    update(document.querySelectorAll(roots), previous);
   };
 })();

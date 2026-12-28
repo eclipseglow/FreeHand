@@ -8,7 +8,7 @@
     ["health", "About", "关于"], ["compaction", "Context", "上下文"], ["shortcuts", "Shortcuts", "快捷键"]];
   const prefs = recall("freehand.appearance", { language: "en", font: "system", size: 14, density: "comfortable" });
   // The active language may change after the startup preferences were loaded.
-  const tr = (en, zh) => document.documentElement.lang === "zh-CN" ? zh || en : en;
+  const tr = window.freehandLabel;
   const label = (key) => { const s = sections.find((s) => s[0] === key); return tr(s[1], s[2]); };
   const defaultKeys = { new: "Mod+N", switcher: "Mod+K", settings: "Mod+,", sidebar: "Mod+B",
     files: "Alt+1", git: "Alt+2", terminal: "Mod+J", tasks: "Alt+4", health: "Alt+5", panel: "Mod+Alt+B" };
@@ -192,7 +192,7 @@
   const active = (body) => body.isConnected
     && (!body.closest("dialog") || body.closest("dialog").open)
     && (!body.closest("#drawer") || !$("drawer").hidden);
-  const size = (n) => n >= 1e9 ? `${(n / 1e9).toFixed(2)} GB` : fileSize(n || 0);
+  const size = (n) => n >= 1e9 ? `${fixedAmount(n / 1e9, 2)} GB` : fileSize(n || 0);
   const newSession = async () => { await ensureSession(); return Boolean(view.session); };
   const explainFolder = (body) => body.append(panelEmpty("folder", tr("No conversation yet", "还没有会话"), tr(
     "A conversation's files, Git and preview show here. Starting one does not call a model.",
@@ -264,22 +264,27 @@
   }
   // Spending through the period as one rising line: what was spent by each day, each session counted whole on the
   // day it was last used (by month for all time). A shape of the spending, not an invoice.
-  const money = (n) => n > 0 && n < 0.01 ? "<$0.01"
-    : `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  function money(n) {
+    const locale = uiLocale();
+    const tiny = n > 0 && n < 0.01;
+    const amount = tiny ? 0.01 : n;
+    const value = amount.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `${tiny ? "<" : ""}$${value}`;
+  }
   function usageBuckets(found, period) {
     const byMonth = period === "year";
     const key = (t) => { const d = new Date(t * 1000);
       return byMonth ? `${d.getFullYear()}-${d.getMonth()}` : d.toDateString(); };
     const buckets = [], now = new Date();
-    const name = (d) => d.toLocaleDateString(undefined, byMonth ? { month: "short" }
-      : { month: "short", day: "numeric" });
+    const month = document.documentElement.lang === "ru" ? "long" : "short";
+    const dates = new Intl.DateTimeFormat(uiLocale(), byMonth ? { month } : { month, day: "numeric" });
     if (byMonth) {                                  // the whole year, the months still to come drawn empty
       for (let m = 0; m < 12; m++) { const d = new Date(now.getFullYear(), m, 1);
-        buckets.push({ key: key(d / 1000), label: name(d), cost: 0 }); }
+        buckets.push({ key: key(d / 1000), label: dates.format(d), cost: 0 }); }
     } else {
       const days = period === "week" ? 7 : now.getDate();
       for (let i = days - 1; i >= 0; i--) { const d = new Date(now); d.setDate(now.getDate() - i);
-        buckets.push({ key: key(d / 1000), label: name(d), cost: 0 }); }
+        buckets.push({ key: key(d / 1000), label: dates.format(d), cost: 0 }); }
     }
     const at = new Map(buckets.map((b) => [b.key, b]));
     for (const s of found) {
@@ -1133,7 +1138,8 @@
       const periods = seg(PERIODS, period, (v) => { period = v; draw(); });
       periods.setAttribute("role", "group");
       periods.setAttribute("aria-label", tr("Period", "时间范围"));
-      const tokens = (n) => n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M`
+      const tokens = (n) => n >= 1e9 ? `${fixedAmount(n / 1e9, 1)}B`
+        : n >= 1e6 ? `${fixedAmount(n / 1e6, 1)}M`
         : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n);
       const since = (p, back = 0) => {
         const d = new Date();
@@ -1158,7 +1164,7 @@
         }
 
         const overview = el("div", "usage-overview"), head = el("div", "usage-head"), total = el("div", "usage-total");
-        const whole = money(cost), cents = /^\$[\d,]+\.\d\d$/.test(whole) ? whole.slice(-3) : "";
+        const whole = money(cost), cents = /^\$.*[.,]\d{2}$/.test(whole) ? whole.slice(-3) : "";
         const figure = el("b", "", cents ? whole.slice(0, -3) : whole);
         if (cents) figure.append(el("small", "", cents));
         const caption = onPlan() ? { month: tr("Covered by your plan this month, at API prices",
@@ -1184,7 +1190,7 @@
         const figures = el("div", "usage-figures");
         const stat = (label, n) => { const box = el("div", "usage-stat");
           box.append(el("span", "", label), el("b", "", n)); return box; };
-        figures.append(stat(tr("Conversations", "会话"), found.length.toLocaleString()),
+        figures.append(stat(tr("Conversations", "会话"), found.length.toLocaleString(uiLocale())),
           stat(tr("Per conversation", "平均每个会话"), found.length ? money(cost / found.length) : "—"),
           stat(tr("Input tokens", "输入 tokens"), tokens(found.reduce((n, s) => n + (s.input || 0), 0))),
           stat(tr("Output tokens", "输出 tokens"), tokens(found.reduce((n, s) => n + (s.output || 0), 0))));
@@ -1731,7 +1737,10 @@
         const efforts = [["", tr("Default", "默认")], ["low", tr("Low", "低")], ["medium", tr("Medium", "中")],
           ["high", tr("High", "高")]];
         const effortNow = p.config.reasoning_effort || "";
-        if (effortNow && !efforts.some(([v]) => v === effortNow)) efforts.push([effortNow, effortNow]);
+        if (effortNow && !efforts.some(([v]) => v === effortNow)) {
+          const label = ["none", "xhigh", "max", "persistent"].includes(effortNow) ? effortName(effortNow) : effortNow;
+          efforts.push([effortNow, document.documentElement.lang === "ru" ? label : effortNow]);
+        }
         rows.push(sub(tr("Thinking", "思考强度"), tr("How hard the model thinks before it answers.",
           "模型回答前思考的深度。"), seg(efforts, effortNow, guard(async (v) => {
           await save(p, { reasoning_effort: v || null });
@@ -1790,8 +1799,8 @@
           "quiet-btn back-link");
         back.prepend(icon("back"));
         const name = preset.id === "chatgpt" ? "ChatGPT" : preset.id === "custom" ? "" : preset.name;
-        nodes.push(back, heading(tr(`Connect ${name || "a compatible service"}`,
-          `连接 ${name || "兼容服务"}`), ...(cancel ? [cancel] : [])));
+        const connect = name ? `${tr("Connect", "连接")} ${name}` : tr("Connect a compatible service", "连接 兼容服务");
+        nodes.push(back, heading(connect, ...(cancel ? [cancel] : [])));
         const rows = [];
         const config = { ...preset.config };
         const fieldsOf = {};
@@ -2626,7 +2635,12 @@
       const px = Math.min(22, Math.max(12, Number(prefs.size) || 14));
       const sizes = [...new Set([12, 13, 14, 15, 16, 17, 18, 20, 22, px])].sort((a, b) => a - b);
       const fontSize = select(sizes.map((n) => [String(n), `${n} px`]), String(px), (v) => change("size", Number(v)));
-      const language = select([["en", "English"], ["zh", "简体中文"]], prefs.language, (v) => change("language", v));
+      const language = select([["en", "English"], ["zh", "简体中文"], ["ru", "Русский"]], prefs.language, (v) => {
+        change("language", v);
+        drawModel();
+        drawSessions();
+        if (active(body)) open("appearance");
+      });
       font.setAttribute("aria-label", "Font"); fontSize.setAttribute("aria-label", "Font size");
       language.setAttribute("aria-label", "Language");
       body.append(el("h3", "", tr("Theme and spacing", "主题与间距")),    // the page itself is "Appearance"
@@ -2743,7 +2757,7 @@
         }
       }, "danger"));
       body.replaceChildren(el("h3", "", tr("Local service", "本机服务")),
-        card(tr("Status", "状态"), tr(`Started ${new Date(data.started * 1000).toLocaleString()}`,
+        card(tr("Status", "状态"), tr(`Started ${new Date(data.started * 1000).toLocaleString(uiLocale())}`,
           `启动于 ${new Date(data.started * 1000).toLocaleString()}`), value(data.busy ? tr("Working", "运行中")
           : tr("Healthy · idle", "正常 · 空闲"))),
         card(tr("Process", "进程"), "", value(`PID ${data.pid}`)),
@@ -2779,7 +2793,7 @@
     }
   }, true);
   function applyAppearance() {
-    document.documentElement.lang = prefs.language === "zh" ? "zh-CN" : "en";
+    window.freehandLanguage(prefs.language);
     document.documentElement.dataset.density = prefs.density;
     document.documentElement.dataset.font = prefs.font;
     document.documentElement.style.setProperty("--user-font-size", `${prefs.size || 14}px`);
@@ -2788,9 +2802,10 @@
     for (const [selector, labels] of Object.entries(translations)) {
       const node = document.querySelector(selector); if (node) node.textContent = tr(...labels);
     }
+    input.setAttribute("aria-label", tr("Message to the model", "发给模型的消息"));
+    document.querySelector(".term-input")?.setAttribute("aria-label", tr("Terminal input", "终端输入"));
     input.placeholder = tr("Ask anything, or describe a task", "问个问题，或描述你想完成的任务");
     if (!view.state?.title && !$("title").isContentEditable) $("title").textContent = tr("New conversation", "新建会话");
-    window.freehandLanguage?.(prefs.language);
   }
   const inbox = $("inbox");
   inbox.prepend(activityGlyph());
