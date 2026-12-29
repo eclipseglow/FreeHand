@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import threading
 
+import pytest
+
 from freehand.runtime import copilot
+import test_connections as connections
 import test_web_e2e as e2e
 import test_workbench as wb
 from test_web_workbench import start
@@ -28,6 +31,25 @@ def test_copilot_signin_missing_sdk_is_visible(client, chrome_page, monkeypatch)
     page.eval(sign_in + ".click()")
     page.wait_for(f"!{sign_in}.disabled")
     assert page.eval("document.querySelectorAll('.models-simple [role=alert]').length") == 1
+    assert not page.exceptions
+
+
+@pytest.mark.parametrize("first, other", [("chatgpt", "copilot"), ("copilot", "chatgpt")])
+def test_form_ignores_signin_from_the_other_service(client, chrome_page, monkeypatch, first, other):
+    page = chrome_page
+    start(page, client, wb.create(client))
+    before = connections.state(client)
+    monkeypatch.setattr(client.hub, "sign_in", lambda: {"service": None, "done": False})
+    monkeypatch.setattr(client.hub, "sign_in_copilot", lambda agreed: {"service": "copilot", "done": False})
+    page.eval(f"void openSettings('account', '{first}')")
+    page.wait_for("Boolean(document.querySelector('.models-simple button.ink'))")
+    page.eval("window.loginButton = document.querySelector('.models-simple button.ink'); loginButton.click()")
+    page.wait_for("Boolean(document.querySelector('.signin-notice'))")
+    # The settings endpoint now describes the service chosen in another form.
+    client.hub.signin = {"service": "copilot" if other == "copilot" else None, "done": True}
+    page.wait_for("!loginButton.disabled")
+    assert page.eval("loginButton.isConnected && !document.querySelector('.signin-notice')")
+    assert connections.state(client) == before
     assert not page.exceptions
 
 
