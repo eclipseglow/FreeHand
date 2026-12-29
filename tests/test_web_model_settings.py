@@ -435,6 +435,30 @@ def test_add_edit_discover_and_switch_independent_connections(client, chrome_pag
     assert not chrome_page.exceptions
 
 
+def test_finishing_connection_keeps_edits_saved_while_form_was_open(client, chrome_page, monkeypatch):
+    import test_connections as connections
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    cfg = {"provider": "anthropic", "auth": "api_key", "model": "old", "context_window": 32000}
+    cid = connections.add(client, "Work", cfg)
+    page = chrome_page
+    start(page, client, wb.create(client))
+    page.eval("void openSettings('account', 'anthropic')")
+    page.wait_for("Boolean(document.querySelector('.models-simple input[type=password]'))")
+    page.eval("document.querySelector('.models-simple .switch').click()")
+    # A second window saves the profile before the first window submits the Add connection form.
+    edited = dict(cfg, model="new", context_window=64000)
+    assert connections.post(client, id=cid, name="Work 東京", config=edited)[0] == 200
+    page.eval("document.querySelector('.models-simple .settings-actions button.ink').click()")
+    page.wait_for(f"document.querySelector('.model-conn.open')?.dataset.connection === {json.dumps(cid)}")
+    settings = session.read_settings()
+    saved = settings["connections"][cid]
+    assert saved["name"] == "Work 東京"
+    assert saved["config"]["model"] == "new" and saved["config"]["context_window"] == 64000
+    assert settings["active_connection"] == "current"
+    assert not page.exceptions
+
+
 def test_model_override_editor_roundtrips_and_removal_restores_connection_limits(client, chrome_page):
     start(chrome_page, client, wb.create(client))
     open_models(chrome_page)
