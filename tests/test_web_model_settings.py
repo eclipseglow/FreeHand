@@ -198,6 +198,40 @@ def test_invalid_connection_settings_do_not_partially_save(client, values):
     assert session.read_settings() == before
 
 
+@pytest.mark.parametrize("name, outcome", [("", "done"), ("東京 🌿 e\u0301" * 240, "done"), ("Lab", "declined"),
+                                          ("Other", "late_start")])
+def test_cancelled_signin_preserves_the_next_connection_form(client, chrome_page, monkeypatch, name, outcome):
+    page = chrome_page
+    start(page, client, wb.create(client))
+    before = session.read_settings()
+    client.hub.signin = {"service": "chatgpt", "done": False}
+    monkeypatch.setattr(client.hub, "sign_in", lambda: client.hub.signin)
+    page.eval("void openSettings('account', 'chatgpt')")
+    page.wait_for("Boolean(document.querySelector('.models-simple button.ink'))")
+    if outcome == "late_start":
+        page.eval("""const request = window.fetch;
+            window.fetch = (url, ...args) => String(url).includes('/api/login')
+                ? new Promise(resolve => { window.resumeLogin = () => resolve(request(url, ...args)); })
+                : request(url, ...args)""")
+    page.eval("window.loginButton = document.querySelector('.models-simple button.ink'); loginButton.click()")
+    page.wait_for("!!window.resumeLogin" if outcome == "late_start" else "!!document.querySelector('.signin-notice')")
+    heading = "document.querySelector('.models-simple .section-head button')"
+    page.eval(f"{heading}.click()")  # Cancel
+    page.eval(f"{heading}.click()")  # Add connection
+    page.eval("document.querySelector('.service-tile[data-service=custom]').click()")
+    page.eval("window.nameBox = document.querySelector('.models-simple input[type=text]'); nameBox.focus()")
+    if name:
+        page.call("Input.insertText", {"text": name})
+    assert page.eval("nameBox.value") == name
+    client.hub.signin.update(error="declined" if outcome == "declined" else None, done=outcome != "declined")
+    if outcome == "late_start":
+        page.eval("resumeLogin()")
+    page.wait_for("!loginButton.disabled")
+    assert page.eval("nameBox.isConnected && nameBox.value") == name
+    assert not page.eval("Boolean(document.querySelector('.signin-notice'))")
+    assert session.read_settings() == before
+
+
 def test_empty_model_and_effort_restore_defaults_and_custom_chatgpt_auth_is_rejected(client, chrome_page):
     session.save_setting("model", "old-model")
     session.save_setting("reasoning_effort", "low")
