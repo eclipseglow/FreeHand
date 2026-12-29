@@ -898,7 +898,7 @@ class Hub:
             found.append((str(name), path.read_bytes()))
         return found
 
-    def create(self, cwd: Path | None, worktree: Any = None) -> Controller:
+    def create(self, cwd: Path | None, worktree: Any = None, picker: Any = None) -> Controller:
         """A new session in *cwd*, started as the terminal interface starts one: whether the folder's AGENTS.md and
         skills are loaded follows whether it is trusted, and a folder nobody has decided about is asked about first
         (code "needs_trust")."""
@@ -908,16 +908,35 @@ class Hub:
         if cwd is not None and session.trust(cwd) is None:
             raise ApiError(409, "Do you trust the files in this folder?", "needs_trust",
                            project=session.project_key(cwd))
+        config = None
+        if picker is not None:
+            if not isinstance(picker, dict) or not isinstance(picker.get("connection"), str):
+                raise ApiError(400, "Invalid connection selection.")
+            # Another window can change the default between the last overview and Send. Resolve the
+            # displayed profile in memory only, and use the exact config checked here for the session.
+            settings = session.read_settings()
+            cid = picker["connection"]
+            if cid != (settings.get("active_connection") or "current"):
+                settings = connections.materialize(settings)
+                connections.activate(settings, cid)
+            if picker.get("model") is not None:
+                models = connections.clean_models([picker["model"]])
+                if not models:
+                    raise ApiError(400, "Choose a model.")
+                settings["model"] = models[0]
+            config = session.new_config(cwd or self.cwd, interactive=True, settings=settings)
+            if ui.models_scope(config) != picker.get("models_scope"):
+                raise ApiError(409, "The connection changed. Check the model picker and try again.")
         if worktree and cwd is not None:              # a branch and folder of its own, then the session in it
             if not isinstance(worktree, dict):
                 raise ApiError(400, "Invalid worktree.")
             from freehand import gitflow
             base = str(worktree.get("base") or "")
             target = gitflow.new_worktree(cwd, worktree.get("branch"), base)
-            d = session.create(target, interactive=True, worktree={"project": cwd, "branch": worktree["branch"],
-                                                                   "base": base}, web=True)
+            checkout = {"project": cwd, "branch": worktree["branch"], "base": base}
+            d = session.create(target, interactive=True, worktree=checkout, web=True, config=config)
         else:
-            d = session.create(cwd, interactive=True, web=True)
+            d = session.create(cwd, interactive=True, web=True, config=config)
         if str(cwd) in ((session.load_settings().get("web_projects") or {}).get("hidden") or []):
             self.list_project(cwd, True)              # worked in again: it is a project of the sidebar again
         with self.lock:
@@ -1369,7 +1388,7 @@ class Handler(BaseHTTPRequestHandler):
                 snapshots.warm_async(hub.folder(data["cwd"]))
             return {"ok": True}
         if parts == ["api", "sessions"]:
-            return {"id": hub.create(hub.location(data), data.get("worktree")).dir.name}
+            return {"id": hub.create(hub.location(data), data.get("worktree"), data.get("picker")).dir.name}
         if parts == ["api", "projects", "rename"]:
             hub.rename_project(data.get("path"), data.get("name"))
             return {"ok": True}

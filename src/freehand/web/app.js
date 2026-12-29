@@ -4843,14 +4843,15 @@ function watchServer(id, stream) {
   setTimeout(check, 1000);
 }
 
-async function createSession() {
+async function createSession(picker) {
   const extra = window.freehandNewSession?.() || {};      // a worktree of its own, chosen under the message
+  const create = () => api("/api/sessions", { ...locationBody(), ...extra, picker });
   const made = (id) => {
     dispatchEvent(new CustomEvent("freehand-session-created", { detail: { id, ...extra } }));
     return id;
   };
   try {
-    return made((await api("/api/sessions", { ...locationBody(), ...extra })).id);
+    return made((await create()).id);
   } catch (err) {
     if (err.code !== "needs_trust") throw err;
     // the folder on a line of its own, where it can be read, and what trusting it does and does not mean
@@ -4865,20 +4866,20 @@ async function createSession() {
       { value: false, label: "No", detail: "Its AGENTS.md and project skills are left out" }]);
     if (trusted === null) return null;
     await api("/api/trust", { cwd: view.cwd, trusted });
-    return made((await api("/api/sessions", { ...locationBody(), ...extra })).id);
+    return made((await create()).id);
   }
 }
 
-async function ensureSession(onOpen) {
+async function ensureSession(onOpen, selection) {
   if (view.session) return true;
   const load = sessionLoad;
   // the project just chosen, not the one before it; if it does not open the message is given back, not sent there
   if (view.opening && !(await view.opening.then(() => true, () => false))) return false;
   if (load !== sessionLoad) return false;                 // navigation while waiting must not redirect this send
-  const id = await createSession();
+  const id = await createSession(selection?.picker);
   if (!id || load !== sessionLoad) return false;   // Navigation must not carry a different conversation's draft.
   if (!(await openSession(id, true, onOpen))) return false;
-  const chosen = view.next || {};                     // picked on the new-session page: now the session's
+  const chosen = selection?.next || view.next || {};
   view.next = null;
   keep("next", null);
   for (const key of ["model", "reasoning_effort"]) {
@@ -5466,6 +5467,11 @@ async function send(mode = "steer") {
       + "Wait for running tasks to finish, then restart the local service; reloading the window is not enough.");
     return;
   }
+  // Keep the displayed default and any explicit pick across image resizing, trust prompts and overview refreshes.
+  const selection = !view.session && view.overview?.connection ? {
+    picker: { connection: pickerConnection(), models_scope: modelsScope(), model: view.overview.model },
+    next: { ...view.next }
+  } : null;
   // A model switch or restored draft may have a tighter budget than the initial attachment.
   const budget = imageBudget(), draft = view.images;
   if (draft.some(image => image.size > budget)) {
@@ -5543,7 +5549,7 @@ async function send(mode = "steer") {
   drawThumbs();
   grow();
   try {
-    const made = await ensureSession((id) => { key = id; first.dataset.session = id; });
+    const made = await ensureSession((id) => { key = id; first.dataset.session = id; }, selection);
     if (!made) { giveBack(); return; }
     log.querySelector(".welcome")?.remove();
     view.sentPics = pics;
