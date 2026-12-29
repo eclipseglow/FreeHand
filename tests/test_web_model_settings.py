@@ -546,6 +546,32 @@ def test_models_page_lists_each_connection_with_its_model_and_key_and_edits_the_
     assert not chrome_page.exceptions
 
 
+@pytest.mark.parametrize("same_service", [False, True])
+def test_preset_match_uses_service_not_display_name(client, chrome_page, same_service, monkeypatch):
+    import test_connections as connections
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    name = "Work 東京" if same_service else "Ollama (local)"
+    cid = connections.add(client, name, {"provider": "anthropic", "auth": "api_key", "model": "saved"})
+    before = session.read_settings()["connections"][cid]
+    page = chrome_page
+    start(page, client, wb.create(client))
+    service = "anthropic" if same_service else "ollama"
+    page.eval(f"void openSettings('account', '{service}')")
+    page.wait_for("Boolean(document.querySelector('.models-simple .switch'))")
+    page.eval("document.querySelector('.models-simple .switch').click(); "
+              "document.querySelector('.models-simple .settings-actions button.ink').click()")
+    page.wait_for("Boolean(document.querySelector('.model-conn.open'))")
+    selected = page.eval("document.querySelector('.model-conn.open').dataset.connection")
+    profiles = session.read_settings()["connections"]
+    if same_service:
+        assert selected == cid and profiles[cid]["name"] == name
+    else:
+        assert selected != cid and profiles[cid] == before
+        assert profiles[selected]["config"]["api_base"] == "http://localhost:11434/v1"
+    assert not page.exceptions
+
+
 def test_gateway_icon_is_generated_or_chosen_without_changing_the_model(client, chrome_page, monkeypatch):
     import test_connections as connections
 
