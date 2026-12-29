@@ -44,4 +44,6 @@ def test_signin_notice_scrolls_into_view(client, chrome_page, monkeypatch, immed
         client.hub.signin = {"error": "Sign-in declined"}
     page.wait_for("Boolean(document.querySelector('.signin-notice[role=alert]'))")
     assert page.eval(visible)
+    assert page.eval("document.querySelector('.signin-notice').getBoundingClientRect().bottom < "
+                     "document.querySelector('.models-hero').getBoundingClientRect().top")
     assert not page.exceptions
