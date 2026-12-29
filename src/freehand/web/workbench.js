@@ -1986,10 +1986,16 @@
             tr("Freehand runs the official Copilot runtime with its system keychain turned off, so your "
                 + "GitHub sign-in is kept in a file under $1 instead of the keychain.", signin.consent));
           ask.setAttribute("role", "group");
-          ask.append(actions("", button(tr("Cancel"), () => ask.remove()),
-            button(tr("Continue"), () => { ask.remove(); return signIn(then, service, true); }, "ink")));
-          body.querySelector(".signin-consent")?.remove();
-          body.prepend(ask);
+          // Keep the original button busy through consent and the device flow. A second poller for the
+          // same SDK login would otherwise run the connection callback twice.
+          const accepted = await new Promise((resolve) => {
+            ask.append(actions("", button(tr("Cancel"), () => resolve(false)),
+              button(tr("Continue"), () => resolve(true), "ink")));
+            body.querySelector(".signin-consent")?.remove();
+            body.prepend(ask);
+          });
+          ask.remove();
+          if (accepted && active(body)) return signIn(then, service, true);
           return;
         }
         let opened = false;
