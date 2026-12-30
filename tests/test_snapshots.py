@@ -671,7 +671,7 @@ def test_warm_index_is_shared_but_only_send_decides_what_undo_restores(tmp_path)
     (work / "note").write_text("draft")
     (work / "local").write_text("before ignore")
     (work / "gone").write_text("gone")
-    (work / "small").write_bytes(b"x" * 1100000)
+    (work / "small").write_bytes(b"x" * (snapshots.MAX_FILE_BYTES + 1))
     (work / "large").write_text("temporary")
     git(work, "add", "note")
     original = (work / ".git/index").read_bytes()
@@ -688,7 +688,7 @@ def test_warm_index_is_shared_but_only_send_decides_what_undo_restores(tmp_path)
     assert not snaps._git("rev-parse", "--verify", "-q", "HEAD", check=False)
     assert (work / ".git/index").read_bytes() == original
     (work / "small").write_text("now small")
-    (work / "large").write_bytes(b"x" * 1100000)
+    (work / "large").write_bytes(b"x" * (snapshots.MAX_FILE_BYTES + 1))
     (work / "note").write_text("typed before sending")
     (work / "gone").unlink()
     (work / "extra").write_text("new")
@@ -959,3 +959,34 @@ def test_undo_keeps_the_files_of_a_repository_without_a_commit_whose_git_folder_
     snaps.finish(commit, snaps._commit("end"))
     snaps.undo(require_end=True)
     assert (work / "inner" / "work.py").read_text() == "mine\n"
+
+
+def test_interactive_undo_reports_snapshot_error_from_changes_since_without_dropping_checkpoint():
+    from freehand.ui import Interactive
+
+    class BrokenSnapshots:
+        disabled = None
+        overwritten = None
+
+        def __init__(self):
+            self.dropped = []
+
+        def entries(self):
+            return [{"commit": "deadbeef", "label": "last turn"}]
+
+        def changes_since(self, commit):
+            raise SnapshotError("bad object deadbeef")
+
+        def drop(self, commit):
+            self.dropped.append(commit)
+
+    said = []
+    ui = object.__new__(Interactive)
+    ui._wait_snapshot = lambda: None
+    ui.snaps = BrokenSnapshots()
+    ui.say = lambda msg, style="": said.append((msg, style))
+
+    ui.undo()
+
+    assert said == [("The files could not be checked: bad object deadbeef", "err")]
+    assert ui.snaps.dropped == []

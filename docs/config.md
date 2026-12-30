@@ -63,7 +63,6 @@ own `config.json`.
 | `request_extra` | an object | none | `openai-chat` only: extra fields for every request |
 | `mid_turn_steering` | `auto`, `true`, `false` | `auto` | send a message typed while the model works into its running response (Responses WebSocket mode); `auto`: the GPT-6 family at `api.openai.com`, in interactive sessions (see [usage](usage.md#steering-a-running-response)) |
 | `bash_timeout_s` | seconds | `120` | how long a command runs when the model does not say |
-| `cache_instructions` | boolean | `false` | let GPT-6.3 Astra cache fixed instructions (see below) |
 | `cache_keepalive_s` | seconds | `240` | Anthropic cache refresh interval during commands; `0` or `null` disables it |
 | `cache_keepalive_max` | count or `null` | `null` | optional cap on refreshes per command |
 | `instruction_fallbacks` | list of file names | `["CLAUDE.md"]` | in a trusted folder, a directory with no `AGENTS.md` reads the first of these that exists instead; never both. `[]` turns it off |
@@ -78,11 +77,10 @@ own `config.json`.
 `model`, `api_base`, `api_key_env`, `auth`, `request_extra` and `service_tier` belong to the `provider` in the same
 file; a session started with another `--provider` does not take them.
 
-Set `"cache_instructions": true` in `~/.freehand/config.json` to opt in for new sessions. When the Responses API
-request names `gpt-6.3-astra` exactly, Freehand sends the same fixed instructions as the first developer message
-instead of in the top-level `instructions` field. This changes instruction order so later calls can reuse the prefix.
-It does not change the saved transcript or status messages. Persistent mode and compaction requests keep the original
-layout. Leave this off for gateways that require nonempty top-level instructions.
+When you use `gpt-6.3-astra` directly through OpenAI's Responses API (ChatGPT sign-in or API key), Freehand sends
+fixed instructions as the first developer message so later requests can reuse the cached prefix. This is automatic
+and does not change the saved transcript or status messages. Other models, gateways, Persistent mode and compaction
+requests keep the original instruction order.
 
 ### Models settings (web and desktop)
 
@@ -267,11 +265,10 @@ internal deliberation. The extra instructions, messages and reminders use a few 
 **Settings → General → Progress updates**. Headless runs (`freehand -p`) and runs of the bare runtime leave it off
 unless their config sets it.
 
-With a conversation open, choose **This conversation and new ones** or **New conversations**. A change to a working
-conversation takes effect after its current turn; other existing conversations keep their configuration. The same
-setting can be written as `"progress_updates": true` in `~/.freehand/config.json` for new sessions, or in a session's
-`config.json` before resuming it. Set it to `false` to disable it. Sessions created before it became the default
-keep it off until it is turned on.
+Progress updates, proactive questions and next-question suggestions are global preferences. Changes apply to
+new, open and resumed conversations. A turn already in progress finishes with its original settings. Interactive
+sessions read these preferences from `~/.freehand/config.json` rather than their saved session copies. Changing a
+preference does not rewrite session files. To turn off progress updates, set `"progress_updates": false`.
 
 When enabled, the runtime also adds a reminder to an existing continuation request after five consecutive responses
 without assistant text, or after at least one such response and 60 seconds without an update. A reminder re-arms both
@@ -294,17 +291,16 @@ When disabled, neither the extra prompt nor new reminders are added; earlier con
 
 ### Questions from the model
 
-Set `"request_user_input": false` in `~/.freehand/config.json` to turn off
-[structured questions](usage.md#questions-from-the-model) for new terminal, web and desktop sessions.
-For an existing session, edit its own `config.json` before resuming it. The default is `true`.
+To turn off [structured questions](usage.md#questions-from-the-model), disable
+**Settings → General → Proactive questions** in the browser or desktop app, or set `"request_user_input": false`
+in `~/.freehand/config.json`. This applies to all interactive sessions, including the terminal. The default is `true`.
 When disabled, the model can still ask a question in a normal reply, which ends the turn.
 
 ### Optional next-question suggestions (web and desktop)
 
-**Settings → General → Next question** is off by default and has its own cost confirmation and scope selector.
-Choose **This conversation and new ones** or **New conversations**; other existing conversations are unchanged.
-The setting is `"next_question": true` in the user or session `config.json`. It has no effect on headless or terminal
-agent runs.
+**Settings → General → Next question** is off by default. Enabling it asks you to confirm the potential cost
+for all conversations. The setting is `"next_question": true` in `~/.freehand/config.json`. It has no effect on
+headless or terminal agent runs.
 
 After a successful reply, an open conversation with an empty composer may request one short suggestion from its
 own model, using only bounded, recent user/assistant text. This is a separate inference request, not free UI
@@ -449,6 +445,7 @@ See [Trust and permissions](usage.md#trust-and-permissions).
 | `theme` | `dark`, `light`, `auto` | asked of the terminal | written by `/theme`; `auto` asks the terminal at every start |
 | `editor_mode` | `emacs`, `vim` | `emacs` | the input's keys; written by `/vim` |
 | `mouse` | `true`, `false` | `true` | `false` leaves selection and scrolling to the terminal; written by `/mouse` |
+| `keys` | `{"answer": "f4"}` | `{"answer": "f2"}` | terminal only: the key that leaves a pending question for your draft and returns to it, a function key (not F3) or Ctrl with a letter such as `ctrl-y` |
 | `show_thinking` | `titles`, `full`, `off` | `titles` | terminal only (`/thinking`); ignored by web/desktop |
 | `web_theme` | `dark`, `light`, `system` | `dark` | the colours of `freehand web` and the desktop app |
 | `web_projects` | object | none | added and hidden folders and custom [project names](#sidebar-lists) |

@@ -33,32 +33,30 @@ WATCH_EVERY_S = 0.5           # how often the journal is looked at for what anot
 IMAGES_MAX = attachments.IMAGES_MAX
 
 
-
 def doing(event: dict[str, Any], was: dict[str, Any] | None) -> dict[str, Any] | None:
     """What a turn is at after *event*: thinking, writing, running a command (its first line) or another tool,
     retrying, compacting; None once it ended. Events that say nothing new keep *was*.
 
-    *label* is the description of the turn's latest step, kept while the model thinks between steps, as the
-    conversation's own live line keeps it: what Activity shows, so it says what the conversation says."""
+    Keep a manual retry visible until the first response event, not just until the request starts."""
     kind = event.get("type")
-    label = {"label": was["label"]} if was and was.get("label") else {}
+    if kind == "model_call" and was and was["kind"] == "retrying":
+        return was
     if kind in ("model_call", "reasoning", "tool_end", "retry_end"):
-        return was if kind == "reasoning" and was and was["kind"] == "thinking" else {"kind": "thinking", **label}
+        return was if was and was["kind"] == "thinking" else {"kind": "thinking"}
     if kind == "text":
-        return was if was and was["kind"] == "writing" else {"kind": "writing", **label}
+        return was if was and was["kind"] == "writing" else {"kind": "writing"}
     if kind == "tool_start":
         args = event.get("args") if isinstance(event.get("args"), dict) else {}
         description = args.get("description")
         description = " ".join(description.split())[:120] if isinstance(description, str) else ""
         line = description or next((ln.strip() for ln in str(args.get("command") or "").splitlines() if ln.strip()), "")
-        if description:
-            label = {"label": description}
+        label = {"label": description} if description else {}
         return ({"kind": "command", "text": line[:160], **label} if event.get("name") == "bash"
                 else {"kind": "tool", "text": str(event.get("name") or ""), **label})
-    if kind == "retry":
-        return {"kind": "retrying", **label}
+    if kind in ("turn_resume", "retry"):
+        return {"kind": "retrying"}
     if kind == "compaction_start":
-        return {"kind": "compacting", **label}
+        return {"kind": "compacting"}
     if kind in ("turn_end", "idle", "interrupt"):
         return None
     return was
@@ -312,6 +310,7 @@ class Controller:
         self.agent.steerable = True                # someone types here: a message can steer a running response
         hooks.attach(self.agent, session_dir, cwd)
         resumed = bool(self.agent.start())
+        session.apply_conversation_settings(self.agent)
         self.fresh = not resumed or not self.agent.items
         self.snaps = Snapshots(session_dir, Path(self.agent.cfg.get("workdir") or cwd))
         self.listeners: list[Callable[[dict[str, Any]], Any]] = []
@@ -347,7 +346,7 @@ class Controller:
         self.elsewhere = self.locked_elsewhere()
         self.elsewhere_since: float | None = None
         self.journal_size = self._journal_size()          # how much of the journal this process has accounted for
-        self.closed = False
+        self._closed = threading.Event()
         self.mcp_names: list[str] | None = None
         self.mcp_refresh: str | None = None
         self.suggestions = Suggestions(self.dir / ".state" / "suggestion.json", self.publish_suggestion)
@@ -391,6 +390,17 @@ class Controller:
             if kind == "returned":
                 event["return_id"] = uuid.uuid4().hex
                 self.pending_returns[event["return_id"]] = event
+            elif kind == "turn_end" and event.get("status") == "interrupted" and event.get("give_back"):
+                # Keep stopped follow-ups until a tab saves them, so switching chats mid-Stop cannot lose them.
+                return_id = uuid.uuid4().hex
+                event["return_id"] = return_id
+                self.pending_returns[return_id] = {
+                    "type": "returned",
+                    "texts": list(event["give_back"]),
+                    "images": list(event.get("returned_images") or []),
+                    "return_id": return_id,
+                    "seq": self.seq,
+                }
             self.buffer.append(event)
             listeners = list(self.listeners)
         for listener in listeners:
@@ -452,15 +462,18 @@ class Controller:
         with self.lock:
             queued, waiting = list(self.queued), list(self.waiting)
             effort = self._chat_effort or cfg.get("reasoning_effort")
+            resuming = bool(self.doing and self.doing["kind"] == "retrying")
         return {"id": self.dir.name, "title": info.get("title") or "", "cwd": str(self.cwd), "busy": self.busy,
                 "project": session.project_path(info), "stopping": self.stopping,
                 "retry": self.retry, "transport_notice": self.transport_notice,
+                "resuming": resuming,
                 "elsewhere": bool(self.elsewhere and not self.busy),
                 "pinned": bool(info.get("pinned")), "archived": bool(info.get("archived")),
                 "image_max_bytes": attachments.budget(cfg),
                 "model": cfg.get("model"), "reasoning_effort": effort,
                 "efforts": session.model_efforts(cfg, self.pending.get("model") or cfg.get("model")),
                 "compaction": cfg.get("compaction"), "progress_updates": cfg.get("progress_updates") is True,
+                "request_user_input": cfg.get("request_user_input", True) is True,
                 "next_question": cfg.get("next_question") is True, "suggestion_turn": self.suggestion_turn,
                 "provider": cfg.get("provider") or "openai-responses", "models_scope": ui.models_scope(cfg),
                 # which saved connection it runs on: the picker keeps recent and favorite models per connection
@@ -503,6 +516,17 @@ class Controller:
         except (OSError, ValueError):
             pass
 
+    def refresh_conversation_settings(self) -> None:
+        with self.lock:
+            if self.closed or self.busy:
+                return
+            was_enabled = self.agent.cfg.get("next_question") is True
+            if session.apply_conversation_settings(self.agent):
+                if was_enabled and not self.agent.cfg.get("next_question"):
+                    self.suggestions.cancel()
+                if self.listeners:
+                    self.emit({"type": "flags", "state": self.state()})
+
     def suggest(self, turn: str, *, cancel: bool = False) -> dict[str, Any]:
         with self.lock:
             if not turn or turn != self.suggestion_turn:
@@ -510,6 +534,8 @@ class Controller:
             if cancel:
                 self.suggestions.cancel(turn)
                 return {"turn": turn, "status": "cancelled", "text": ""}
+            # Another local service may have disabled suggestions since this tab opened.
+            self.refresh_conversation_settings()
             if self.closed or self.busy or self.elsewhere or self.agent.cfg.get("next_question") is not True:
                 return {"turn": turn, "status": "disabled", "text": ""}
             return self.suggestions.request(turn, self.agent.cfg, history(self.dir))
@@ -561,12 +587,28 @@ class Controller:
         """What this process wrote to the journal is not another's work."""
         self.journal_size = self._journal_size()
 
+    @property
+    def closed(self) -> bool:
+        return self._closed.is_set()
+
+    @closed.setter
+    def closed(self, value: bool) -> None:
+        if value:
+            self._closed.set()  # wake the watcher now, even when many histories are opened in one polling interval
+        else:
+            self._closed.clear()
+
+    def can_evict(self) -> bool:
+        """Under the controller lock: don't lose state that cannot be rebuilt from disk."""
+        return not (self.busy or self.elsewhere or self.listeners or self.pending_returns or self._file_reverts
+                    or self.questions.pending or (self._last_snap and not self._last_snap.is_set())
+                    or self.suggestions.saved.get("status") == "pending")
+
     def watch(self) -> None:
         """Follow another process's turn: when the journal grows while nothing runs here, the page gets the session
         again as it now is ("external"), with whether that turn still runs; once it ends, this agent takes up its
         transcript, so the next message here goes on from it."""
-        while not self.closed:
-            time.sleep(WATCH_EVERY_S)
+        while not self._closed.wait(WATCH_EVERY_S):
             if self.busy:
                 continue
             size = self._journal_size()
@@ -602,7 +644,8 @@ class Controller:
                 self._reply_start = start
             self.emit({"type": "model_call", "turn": data.get("turn")})
         elif kind == "stream":
-            if self.retry:
+            current = self.doing
+            if self.retry or (current and current["kind"] == "retrying"):
                 self.emit({"type": "retry_end"})
             event, d = data["event"], data["data"]
             if event == "response.output_text.delta":
@@ -825,6 +868,8 @@ class Controller:
                 if not self._turn_with_effort(message, images, effort):
                     break
                 with self.lock:
+                    if self.stopping:
+                        break                        # Stop came while the finished turn's file changes were compared
                     # Apply the choice before taking a follow-up so a failed switch can return it unsent.
                     changed = bool(self.pending)
                     if changed:
@@ -922,6 +967,7 @@ class Controller:
 
     def apply_pending(self) -> str | None:
         """The model or effort chosen while the turn ran, set now that it is over (what could not be, said)."""
+        session.apply_conversation_settings(self.agent)
         pending, self.pending = self.pending, {}
         connection = pending.pop("connection", None)
         for key, value in sorted(pending.items(), key=lambda kv: kv[0] != "model"):    # the effort is the model's
@@ -935,6 +981,7 @@ class Controller:
 
     def turn(self, text: str | Resume, images: list[tuple[str, bytes]]) -> bool:
         self.agent.sync()                    # turns run meanwhile by another Freehand on this session come first
+        session.apply_conversation_settings(self.agent)
         resuming = isinstance(text, Resume)
         asked = text if isinstance(text, str) else "Try again"
         at, sent = len(self.agent.items), time.time()
@@ -1260,10 +1307,12 @@ class Controller:
     def rewind(self, n: int, what: str, force: bool = False) -> dict[str, Any]:
         """Back to before the person's message number *n*: the "conversation", the "code", or "both". Returns the
         message's text, for the input, and the files whose changes by someone else *force* overwrote (put_back()
-        restores them). The notes to the model are the terminal interface's."""
+        restores them)."""
         self.idle()
         self.invalidate_suggestion()
-        self._wait_snapshot()
+        code, talk = what in ("code", "both"), what in ("conversation", "both")
+        if code:
+            self._wait_snapshot()
         shown = self.asked()
         if not 0 <= n < len(shown) or what not in ("conversation", "code", "both"):
             raise ControlError("There is no such message to go back to.")
@@ -1274,28 +1323,18 @@ class Controller:
         text = shown[n]["text"]
         cut = self.cut_point(record, text, sum(1 for f in firsts[:n] if f == firsts[n]))
         changes: list[tuple[str, str]] = []
-        if (record and record.get("commit") and not self.snaps.disabled
-                and self.snaps.has_checkpoint(record["commit"])):
-            try:
-                changes = self.snaps.changes_since(record["commit"])
-            except SnapshotError:
-                changes = []
-        code, talk = what in ("code", "both"), what in ("conversation", "both")
         if talk and cut is None:
             raise ControlError("A context edit took this message out of the transcript; only the files can go back.")
-        if code and not talk and not changes:
-            raise ControlError("The files have not changed since this message.")
-        more = f" and {len(changes) - 20} more" if len(changes) > 20 else ""
-        listing = ", ".join(p for _, p in changes[:20]) + more
         overwritten: list[str] = []
-        if code and record and changes:
+        if (code and record and record.get("commit") and not self.snaps.disabled
+                and self.snaps.has_checkpoint(record["commit"])):
             try:
                 changes = self.snaps.restore_to(record["commit"], require_end=True, force=force)
                 overwritten = self.snaps.overwritten[1] if self.snaps.overwritten else []
-                more = f" and {len(changes) - 20} more" if len(changes) > 20 else ""
-                listing = ", ".join(p for _, p in changes[:20]) + more
             except SnapshotError as exc:
                 raise ControlError(f"The files could not be restored: {exc}") from None
+        if not talk and not changes:
+            raise ControlError("The files have not changed since this message.")
         if talk and cut is not None:
             with self.lock:
                 self.agent.cut_items(cut)
@@ -1305,12 +1344,13 @@ class Controller:
                 self.agent.journal("rewind", users=n)
                 self.agent.save_meta()
                 self.mine()
-            self.save_messages(records[:max(n - offset, 0)])
+                # A background checkpoint may just have filled in an earlier message's placeholder. Keep it,
+                # and truncate under the same lock as record() so a late callback cannot restore withdrawn rows.
+                self.save_messages(self.messages()[:max(n - offset, 0)])
             self.fresh = self.fresh or cut == 0
-            if not code and changes:
-                self.agent.notes.append("[harness] the user rewound the conversation to before one of their messages; "
-                                        f"the files kept the changes made after it: {listing}.")
         elif code and changes:
+            more = f" and {len(changes) - 20} more" if len(changes) > 20 else ""
+            listing = ", ".join(p for _, p in changes[:20]) + more
             self.agent.notes.append(f"[harness] the user put the files back as they were before their message "
                                     f"“{firsts[n][:80]}”: {listing}.")
         return {"text": text if talk else "", "files": len(changes) if code else 0, "conversation": talk,
@@ -1429,16 +1469,12 @@ class Controller:
         """An image the model shows in a reply (`![...](path)`): read for the page, but only an image (by its bytes),
         and only from the working directory, its Git worktrees, the session or the temp directories, so a reply
         cannot put an unrelated file of the machine on the page."""
-        from freehand import workbench
         from freehand.runtime.agent import image_mime
-        from freehand.server import ApiError
-        workdir = Path(self.agent.cfg.get("workdir") or self.cwd).expanduser().resolve()
-        path = Path(raw.removeprefix("file://")).expanduser()
-        path = (path if path.is_absolute() else workdir / path).resolve()
-        roots = {workdir.resolve(), self.dir.resolve(), Path(tempfile.gettempdir()).resolve(), Path("/tmp").resolve()}
-        if (not path.is_file() or (not any(path == r or r in path.parents for r in roots)
-                                  and not workbench.in_related_worktree(workdir, path))):
-            raise ApiError(404, "No such image here.")
+        from freehand.server import ApiError, resolve_reply_file
+        try:
+            path = resolve_reply_file(self, Path(raw.removeprefix("file://")).expanduser())
+        except (ApiError, OSError, RuntimeError, ValueError):
+            raise ApiError(404, "No such image here.") from None
         if path.stat().st_size > self.IMAGE_FILE_MAX:
             raise ApiError(413, "The image is too large to show.")
         data = path.read_bytes()
@@ -1485,10 +1521,14 @@ class Controller:
             if value not in offered:
                 raise ControlError(f"{model} takes the effort {ui.efforts_text(offered)}." if offered
                                    else f"The reasoning effort of {model} cannot be set.")
-        if key in ("progress_updates", "next_question"):
+        if key in session.CONVERSATION_DEFAULTS:
+            # Older pages used this endpoint to change the current conversation and the user default.
             if type(value) is not bool:
                 raise ControlError(f"{key} must be true or false.")
-        elif key == "compaction":
+            session.save_setting(key, value)
+            self.refresh_conversation_settings()
+            return
+        if key == "compaction":
             from freehand.runtime.compaction import validate
             try:
                 value = validate(value)
@@ -1523,8 +1563,6 @@ class Controller:
         cfg.update(changes)
         session._atomic_write_json(self.dir / "config.json", cfg)
         self.agent.cfg.update(changes)
-        if key == "progress_updates":
-            self.agent.load_prompt()
         self.mine()                                  # a switch of API is journaled
         if key in ("model", "reasoning_effort"):
             session.save_session_setting(self.agent.cfg, key, value)

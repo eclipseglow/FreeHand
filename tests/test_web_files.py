@@ -99,6 +99,32 @@ def test_links_escape_attributes_and_keep_web_links_and_code_labels():
     assert 'undefined' not in markdown('\x0012\x00 [file](a.pdf)')
 
 
+@pytest.mark.parametrize("destination, attr", [
+    ("https://docs.example/_v1_/guide", "href"), ("_v1_/guide.md", "data-file"),
+])
+def test_link_labels_format_emphasis_without_changing_code_or_destinations(destination, attr):
+    html = markdown(f"[**Bold** *italic* __strong__ _em_ ~~old~~ `**code**`]({destination})")
+    assert "<strong>Bold</strong> <em>italic</em> <strong>strong</strong> <em>em</em>" in html
+    assert "<del>old</del> <code>**code**</code>" in html
+    assert f'{attr}="{destination}"' in html
+
+
+@pytest.mark.parametrize("destination", ["https://docs.example/guide", "guide.md"])
+def test_linked_images_keep_local_images_and_use_only_the_remote_label(destination):
+    html = markdown(f"[![Logo](icons/_dark_.png) **Build** ![CI & tests](https://badge.example/ci.svg)]({destination})")
+    assert not any(c in html for c in "\x00\x01\x02\x03")
+    assert '<img class="md-img" alt="Logo" data-path="icons/_dark_.png">' in html
+    assert '<strong>Build</strong> CI &amp; tests' in html
+    assert "badge.example" not in html
+    assert html.count("<a ") == (1 if destination.startswith("https:") else 0)
+
+
+def test_linked_web_image_without_alt_uses_its_address_without_linking_or_loading_it():
+    html = markdown("[![](https://badge.example/build.svg)](https://docs.example)")
+    assert html.count("<a ") == 1 and 'href="https://docs.example"' in html
+    assert "<img" not in html and "badge.example/build.svg</a>" in html
+
+
 @pytest.mark.parametrize("href, icon", [
     ("https://pypi.org/project/rich/", "pypi.org"),
     ("https://docs.python.org/3/", "docs.python.org"),
@@ -466,3 +492,25 @@ def test_the_page_may_load_site_icons_and_nothing_else_remote(tmp_path):
         c.close()
     assert "img-src 'self' data: blob: https://www.google.com https://*.gstatic.com;" in policy
     assert "default-src 'self';" in policy
+
+
+def test_reply_file_rejects_named_home_before_lookup(client):
+    sid = client.request('/api/sessions', {})[1]['id']
+    status, _ = client.request(f'/api/sessions/{sid}/file-info?path=~other/notes.md')
+    assert status == 400
+
+
+@pytest.mark.parametrize("language", ["ru", "en"])
+def test_about_keeps_draft_actions_and_descriptions_inside_a_narrow_page(client, chrome_page, language):
+    page = chrome_page
+    page.set_viewport(420, 480)
+    page.navigate(server.address(client.httpd, client.hub))
+    page.wait_for("Boolean(view.overview)")
+    page.eval(f"freehandLanguage('{language}'); void openSettings('about')")
+    page.wait_for("document.querySelector('[data-section=health] .card button') !== null")
+    assert page.eval("""(() => {
+      const pane = document.querySelector('.settings-page');
+      const rows = [...pane.querySelectorAll('[data-section=health] .card:has(button)')];
+      return pane.scrollWidth <= pane.clientWidth && rows.some(r => r.querySelectorAll('button').length === 2)
+        && rows.every(r => r.querySelector('.what').clientWidth >= 120 && r.scrollWidth <= r.clientWidth);
+    })()""")
