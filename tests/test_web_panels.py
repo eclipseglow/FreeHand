@@ -99,6 +99,27 @@ def test_lines_scrolled_off_stay_in_the_scrollback_and_resizing_keeps_the_last_l
         == [4, ["line6", "line7"]]
 
 
+def test_widening_restores_clipped_cells_in_scrollback_and_on_screen():
+    text = "0123456789-HISTORY\r\n0123456789-LIVE\r\nshort"
+    then = "(s.resize(2, 10), [s.text(true), (s.resize(2, 14), s.text(true)), (s.resize(2, 20), s.text(true))])"
+    assert screen(text, rows=2, then=then) == [
+        "0123456789\n0123456789\nshort", "0123456789-HIS\n0123456789-LIV\nshort", text.replace("\r", "")]
+
+
+def test_widening_restores_a_wide_glyph_and_its_colour_in_the_rendered_rows():
+    then = "(s.resize(2, 10), [s.runs()[0].map(r => r.text).join(''), (s.resize(2, 12), s.runs()[0])])"
+    narrow, wide = screen("123456789\x1b[31m漢X\r\n", rows=2, cols=12, then=then)
+    assert narrow == "123456789 "
+    assert wide[-1]["text"] == "漢X"
+    assert "#cd3131" in wide[-1]["style"]
+
+
+def test_widening_does_not_restore_erased_or_rewritten_output():
+    for edit in (r"\r\x1b[K", r"\rnew", r"\r\x1b[P", r"\r\x1b[@"):
+        then = f"(s.resize(2, 10), s.write('{edit}'), s.resize(2, 20), s.text())"
+        assert "OLD" not in screen("0123456789-OLD", rows=2, then=then)
+
+
 def test_the_shell_s_questions_are_answered_and_keys_follow_its_cursor_mode():
     assert run("(() => { const got = []; const s = new FreehandTerminal.Screen(10, 3, (r) => got.push(r)); "
                "s.write('ab\\x1b[6n\\x1b[c'); return got; })()", "terminal.js") == ["\x1b[1;3R", "\x1b[?1;2c"]
