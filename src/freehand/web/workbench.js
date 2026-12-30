@@ -581,17 +581,21 @@
             : "This folder is empty.", "lede empty"));
         }
       };
+      let folderRequest = 0;
       const load = async () => {
+        const id = ++folderRequest;
         const data = await request("files", { root, path: folder }, sid);
-        if (!active(body)) return;
-        folder = data.folder;
-        filesAt.set(sid, { folder, root, order, mode });
-        items = data.items;
+        if (id !== folderRequest || !active(body)) return;
+        let listing = data.items;
         if (mode === "changed") {
           const changes = await api(`/api/sessions/${sid}/changes`);
+          if (id !== folderRequest || !active(body)) return;
           const paths = new Set(changes.files.map((f) => pathKey(joinPath(data.root, f.path))));
-          items = items.filter((f) => f.directory || paths.has(pathKey(f.path)));
+          listing = listing.filter((f) => f.directory || paths.has(pathKey(f.path)));
         }
+        folder = data.folder;
+        filesAt.set(sid, { folder, root, order, mode });
+        items = listing;
         // the folder as the steps from the top one, each a way back up
         const steps = [];
         const relative = pathKey(folder).startsWith(pathKey(data.root)) ? pathKey(folder).slice(data.root.length) : "";

@@ -422,6 +422,31 @@ def test_files_shows_its_folder_as_steps_and_keeps_it_when_a_file_is_opened_and_
     assert not chrome_page.exceptions
 
 
+def test_files_keeps_the_last_folder_when_an_earlier_listing_arrives_late(client, chrome_page):
+    page = chrome_page
+    for name in ("first", "second"):
+        folder = client.hub.cwd / name
+        folder.mkdir()
+        (folder / f"{name}.txt").write_text(name)
+    start(page, client, create(client))
+    page.eval("freehandWorkbench.open('files')")
+    page.eval("window.realApi = api; api = async (path, body) => { "
+              "const data = await realApi(path, body); "
+              "if (data?.folder?.endsWith('first')) await new Promise(go => window.release = go); "
+              "return data; }")
+    click = "[...document.querySelectorAll('.file-row .folder')].find(b => b.textContent.trim() === '%s').click()"
+    page.eval(click % "first")
+    page.wait_for("Boolean(window.release)")
+    page.eval(click % "second")
+    listing = "document.querySelector('.file-tree').textContent.includes('second.txt')"
+    page.wait_for(listing)
+    page.eval("release()")
+    assert page.eval(listing)
+    page.eval("api = realApi; closeDrawer(); freehandWorkbench.open('files')")
+    assert page.eval(listing)
+    assert page.eval("document.querySelector('.crumb:last-child').textContent") == "second"
+
+
 def test_activity_finds_questions_even_in_folded_and_pinned_conversations(client, chrome_page):
     from test_no_project import record
 
