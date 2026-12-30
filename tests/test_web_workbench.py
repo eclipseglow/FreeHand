@@ -688,6 +688,10 @@ def test_git_diff_header_uses_the_filename_even_when_git_quotes_non_ascii_paths(
     page.wait_for("Boolean(document.querySelector('.git-patch .d-file'))")
     assert page.eval("document.querySelector('.git-patch summary span').textContent") == name
     assert page.eval("document.querySelector('.git-patch .d-file').dataset.path") == name
+    page.eval("document.querySelector('.git-tabs [data-name=History]').click(); "
+              "document.querySelector('.commit-row').click()")
+    page.wait_for("document.querySelector('.git-patch').textContent.includes('diff --git')")
+    assert f"diff --git a/{name} b/{name}" in page.eval("document.querySelector('.git-patch').textContent")
     assert git(cwd, "config", "core.quotePath").strip() == "true"
 
 
