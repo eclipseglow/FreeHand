@@ -493,6 +493,30 @@ def test_the_composer_keeps_to_the_column_of_the_text_at_every_width(client, chr
     assert not chrome_page.exceptions
 
 
+def test_selected_new_conversation_shortcut_contrast(client, chrome_page):
+    page = chrome_page
+    start(page, client, wb.create(client))
+    page.eval("newConversation()")
+    page.wait_for("$('new').getAttribute('aria-current') === 'page'")
+    for theme in ("light", "dark"):
+        page.eval(f"applyTheme('{theme}')")
+        page.wait_for("!$('side').getAnimations({subtree: true}).some(a => a instanceof CSSTransition)")
+        ratio = page.eval("""(() => {
+          const button = $('new'), ctx = document.createElement('canvas').getContext('2d');
+          function luminance(...colors) {
+            for (const color of colors) { ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1); }
+            const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, c => c / 255)
+              .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+            return .2126 * r + .7152 * g + .0722 * b;
+          }
+          const bg = luminance(getComputedStyle($('side')).backgroundColor,
+                               getComputedStyle(button).backgroundColor);
+          const fg = luminance(getComputedStyle(button.querySelector('kbd')).color);
+          return (Math.max(bg, fg) + .05) / (Math.min(bg, fg) + .05);
+        })()""")
+        assert ratio >= 4.5, (theme, ratio)
+
+
 def test_grey_words_can_be_read_on_every_surface_of_both_themes():
     css = (Path(__file__).parents[1] / "src/freehand/web/app.css").read_text(encoding="utf-8")
 
