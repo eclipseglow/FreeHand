@@ -129,6 +129,17 @@ def test_the_composer_names_a_model_as_people_say_it(name, label):
     assert model_label(name) == label
 
 
+@pytest.mark.parametrize("split", [False, True])
+def test_missing_newline_markers_are_notes_not_comment_targets(split):
+    marker = r"\ No newline at end of file"
+    patch = f"diff --git a/a.txt b/a.txt\n@@ -1 +1 @@\n-old\n{marker}\n+new\n{marker}\n"
+    html = run(f"diffHtml({json.dumps(patch)}, {json.dumps(split)})", "md.js")
+    assert html.count("No newline at end of file") == 2
+    assert html.count('data-line="1"') == 2
+    assert html.count('class="d-num"') == 2
+    assert "Comment on line 0" not in html
+
+
 def test_diff_lines_carry_their_numbers_and_file_for_a_review_comment_and_are_coloured():
     patch = ("diff --git a/app.py b/app.py\n--- a/app.py\n+++ b/app.py\n@@ -3,2 +3,3 @@\n"
              " keep = 1\n-old = 2\n+new = 2  # changed\n+added = 3\n")
