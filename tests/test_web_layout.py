@@ -5,8 +5,11 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 import test_web_e2e as e2e
 import test_workbench as wb
+from freehand import session
 from test_web_workbench import start
 
 chrome_page = e2e.chrome_page
@@ -493,28 +496,72 @@ def test_the_composer_keeps_to_the_column_of_the_text_at_every_width(client, chr
     assert not chrome_page.exceptions
 
 
-def test_selected_new_conversation_shortcut_contrast(client, chrome_page):
+def new_shortcut_contrast(page):
+    page.wait_for("!$('new').getAnimations({subtree: true}).some(a => a instanceof CSSTransition)")
+    return page.eval("""(() => {
+      const button = $('new'), key = button.querySelector('kbd');
+      if (!key.checkVisibility() || !key.textContent) throw Error('Missing New conversation shortcut');
+      // Composite the translucent hover/press background over the sidebar before measuring the text.
+      const ctx = document.createElement('canvas').getContext('2d');
+      function paint(color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, c => c / 255)
+          .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+        return .2126 * r + .7152 * g + .0722 * b;
+      }
+      paint(getComputedStyle($('side')).backgroundColor);
+      const bg = paint(getComputedStyle(button).backgroundColor), fg = paint(getComputedStyle(key).color);
+      return (Math.max(bg, fg) + .05) / (Math.min(bg, fg) + .05);
+    })()""")
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_new_shortcut_contrast_on_hover_press_and_selection(client, chrome_page, theme):
     page = chrome_page
+    session.save_setting("web_theme", theme)
+    page.call("Page.addScriptToEvaluateOnNewDocument", {"source": "window.freehandDesktop = {platform: 'win32'}"})
     start(page, client, wb.create(client))
-    page.eval("newConversation()")
+    page.wait_for(f"document.documentElement.dataset.theme === '{theme}'")
+    assert page.eval("!$('new').hasAttribute('aria-current')")
+    assert new_shortcut_contrast(page) >= 4.5
+    assert page.eval("getComputedStyle($('new').querySelector('kbd')).color === "
+                     "getComputedStyle($('quick').querySelector('kbd')).color")
+    x, y = page.eval("(() => {const r = $('new').getBoundingClientRect(); return [r.x + 12, r.y + 12]})()")
+    pointer(page, x, y, "mouseMoved")
+    page.wait_for("$('new').matches(':hover')")
+    assert new_shortcut_contrast(page) >= 4.5
+    pointer(page, x, y, "mousePressed")
+    try:
+        assert page.eval("$('new').matches(':active')")
+        assert new_shortcut_contrast(page) >= 4.5
+    finally:
+        pointer(page, x, y, "mouseReleased")
     page.wait_for("$('new').getAttribute('aria-current') === 'page'")
-    for theme in ("light", "dark"):
-        page.eval(f"applyTheme('{theme}')")
-        page.wait_for("!$('side').getAnimations({subtree: true}).some(a => a instanceof CSSTransition)")
-        ratio = page.eval("""(() => {
-          const button = $('new'), ctx = document.createElement('canvas').getContext('2d');
-          function luminance(...colors) {
-            for (const color of colors) { ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1); }
-            const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, c => c / 255)
-              .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
-            return .2126 * r + .7152 * g + .0722 * b;
-          }
-          const bg = luminance(getComputedStyle($('side')).backgroundColor,
-                               getComputedStyle(button).backgroundColor);
-          const fg = luminance(getComputedStyle(button.querySelector('kbd')).color);
-          return (Math.max(bg, fg) + .05) / (Math.min(bg, fg) + .05);
-        })()""")
-        assert ratio >= 4.5, (theme, ratio)
+    pointer(page, 4, 4, "mouseMoved")
+    page.wait_for("!$('new').matches(':hover')")
+    assert new_shortcut_contrast(page) >= 4.5
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_new_shortcut_contrast_during_keyboard_press_with_system_theme(client, chrome_page, scheme):
+    page = chrome_page
+    session.save_setting("web_theme", "system")
+    page.call("Emulation.setEmulatedMedia", {"features": [
+        {"name": "prefers-color-scheme", "value": scheme}, {"name": "prefers-reduced-motion", "value": "reduce"},
+    ]})
+    start(page, client, wb.create(client))
+    page.wait_for("!document.documentElement.hasAttribute('data-theme')")
+    page.eval("$('new').focus()")
+    space = {"key": " ", "code": "Space", "windowsVirtualKeyCode": 32}
+    page.call("Input.dispatchKeyEvent", {"type": "keyDown", **space})
+    try:
+        assert page.eval("$('new').matches(':active:not(:hover):not([aria-current])')")
+        assert new_shortcut_contrast(page) >= 4.5
+    finally:
+        page.call("Input.dispatchKeyEvent", {"type": "keyUp", **space})
+    page.wait_for("$('new').getAttribute('aria-current') === 'page'")
+    assert new_shortcut_contrast(page) >= 4.5
 
 
 def test_grey_words_can_be_read_on_every_surface_of_both_themes():
