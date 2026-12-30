@@ -718,6 +718,18 @@
             if (!active(body)) return;
             // coloured as the conversation's diffs are, and opened with the file rather than below the fold
             patch.innerHTML = diff.patch ? diffHtml(diff.patch) : "";
+            patch.onclick = (event) => {
+              const num = event.target.closest(".d-num");
+              if (!num || Number(num.dataset.line) <= 0) return;
+              const quote = num.parentElement.querySelector(".d-text")?.textContent || "";
+              feedback(file.path, num.dataset.line, quote);
+            };
+            patch.onkeydown = (event) => {
+              if (event.target.matches(".d-num") && (event.key === "Enter" || event.key === " ")) {
+                event.preventDefault();
+                event.target.click();
+              }
+            };
             if (!diff.patch) patch.textContent = "No textual difference.";
             if (diff.cut) patch.append(text("Diff truncated"));
             list.querySelectorAll(".wb-row").forEach((r) => r.classList.toggle("on", r.dataset.path === file.path));
