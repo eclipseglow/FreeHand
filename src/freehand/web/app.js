@@ -3407,6 +3407,8 @@ function syncQuestions(state) {
 }
 
 function setState(state) {
+  // A settings or title response can arrive after the user has opened another conversation.
+  if (state?.id && state.id !== view.session) return;
   const previous = view.state;
   view.state = state;
   if (syncModels() && state) prefetchModels();

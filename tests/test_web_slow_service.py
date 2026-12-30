@@ -513,6 +513,20 @@ def test_a_late_project_cannot_take_over_a_newer_draft(page, tmp_path, other, vi
     assert page.eval(f"drafts[{json.dumps('new:' + other)}]") == "Away draft"
 
 
+def test_late_effort_response_does_not_replace_the_active_turn_in_another_chat(page):
+    first, second = timeline.long_session(1), timeline.long_session(1)
+    page.eval(f"openSession('{first}')")
+    page.eval("window.realApi = api; api = async (path, body) => { "
+              "const reply = await realApi(path, body); "
+              "if (path.endsWith('/config')) await new Promise(resolve => window.finish = resolve); "
+              "return reply; }; window.change = setEffort('low'); void 0")
+    page.wait_for("Boolean(window.finish)")
+    page.eval(f"openSession('{second}')")
+    page.eval("setState({...view.state, busy: true, reasoning_effort: 'high'}); "
+              "finish(); change")
+    assert page.eval("[view.state.id, effortNow(), $('send').title]") == [second, 'high', 'Stop (Esc)']
+
+
 def test_a_slow_command_list_cannot_replace_the_next_sessions_commands(page):
     first, last = timeline.long_session(1), timeline.long_session(1)
     page.eval(HOLD % f"path.startsWith('/api/commands?') && path.includes('{first}')")
