@@ -652,7 +652,7 @@
       body.replaceChildren(bar, search, tree);
       await load();
     },
-    async git(body, sid) {
+    async git(body, sid, { keepTab = false } = {}) {
       const data = await request("git", {}, sid);
       if (!active(body)) return;
       if (data.repo === false) {                      // nothing went wrong and nothing would change on a second try
@@ -668,8 +668,10 @@
         if (result.path) {
           await addProject(result.path);
           toast("Worktree created. New conversations here have an isolated working folder.");
-        } else if (sid === view.session && active(body) && tab?.classList.contains("on")) {
-          await open("git");
+        } else if (sid === view.session && active(body)) {
+          // A tab chosen while Git worked stays open, and shows the result too.
+          if (tab?.classList.contains("on")) await open("git");
+          else await panels.git(body, sid, { keepTab: true });
         }
       };
       const remote = async (action) => {
@@ -704,6 +706,7 @@
       more.setAttribute("aria-haspopup", "menu");
       const heading = row(summary, more);
       heading.classList.add("git-heading");
+      const shown = keepTab && body.querySelector(".git-tabs .on")?.dataset.name || "Changes";
       body.replaceChildren(heading, tabs, content);
       const views = {
         Changes() {
@@ -863,7 +866,7 @@
         });
         tab.dataset.name = name; tabs.append(tab);
       }
-      tabs.firstChild.classList.add("on"); views.Changes();
+      tabs.querySelector(`[data-name=${shown}]`).classList.add("on"); views[shown]();
     },
     async preview(body, sid) {
       const saved = recall("freehand.previewURLs", {});

@@ -280,6 +280,36 @@ def test_late_stage_response_leaves_the_current_view_alone(client, chrome_page, 
         assert page.eval("$('drawer').hidden")
 
 
+def test_history_opened_during_a_commit_shows_the_new_commit(client, chrome_page):
+    page, cwd = chrome_page, client.hub.cwd
+    git(cwd, "init", "-b", "main")
+    (cwd / "a.txt").write_text("one\n")
+    git(cwd, "add", "a.txt")
+    git(cwd, "commit", "-m", "first")
+    (cwd / "a.txt").write_text("two\n")
+    git(cwd, "add", "a.txt")
+    start(page, client, create(client))
+    page.eval("freehandWorkbench.open('git')")
+    page.wait_for("Boolean(document.querySelector('.git-message input'))")
+    page.eval("window.realApi = api; api = async (path, body) => { "
+              "const data = await realApi(path, body); "
+              "if (body?.action === 'commit') await new Promise(go => window.releaseCommit = go); "
+              "return data; }")
+    page.eval("window.message = document.querySelector('.git-message input'); message.value = 'second'; "
+              "message.dispatchEvent(new Event('input')); document.querySelector('.git-commit button').click()")
+    page.wait_for("dialog.open")
+    page.eval("dialog.querySelector('.ink').click()")
+    page.wait_for("Boolean(window.releaseCommit)")
+    page.eval("document.querySelector('.git-tabs [data-name=History]').click()")
+    assert page.eval("document.querySelectorAll('.commit-row').length") == 1
+    page.eval("releaseCommit()")
+    page.wait_for("document.querySelectorAll('.commit-row').length === 2")
+    assert page.eval("document.querySelector('.git-tabs .on').dataset.name") == "History"
+    assert page.eval("document.querySelector('.commit-row').textContent").endswith("second")
+    page.eval("document.querySelector('.git-tabs [data-name=Changes]').click()")
+    assert page.eval("document.querySelector('.git-files').textContent.includes('Nothing to commit')")
+
+
 def test_overview_commits_shows_the_branch_and_settings_is_one_window(client, chrome_page):
     sid = create(client)
     cwd = client.hub.cwd
