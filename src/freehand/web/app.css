@@ -2177,22 +2177,22 @@ dialog:not(.settings):not(.rewind-dialog) .row .btn.danger:hover { background: c
 #outbox { max-height: 30vh; overflow-y: auto; overscroll-behavior: contain; margin-bottom: 7px;
   padding: 0 6px 0 13px; counter-reset: waiting; }
 #outbox .queued { flex-wrap: nowrap; align-items: flex-start; margin: 0; gap: 12px; counter-increment: waiting;
-  color: var(--ink); font-size: 14px; line-height: 20px; }
+  color: var(--ink); font-size: var(--text-l); line-height: 20px; }
 #outbox .queue-lead { display: inline-flex; gap: 7px; height: 28px; align-items: center; flex: none;
-  font-weight: 700; font-size: 13px; white-space: nowrap; }
+  font-weight: 700; font-size: var(--text-m); white-space: nowrap; }
 #outbox .queue-lead .i { stroke-width: 2.25; }
 #outbox .queue-lead::after { content: ""; margin-left: 5px; width: 1px; height: 15px;
   background: color-mix(in srgb, var(--ink) 18%, transparent); }
 #outbox .queued + .queued { margin-top: 5px; padding-top: 4px; border-top: 1px solid var(--hair); }
 #outbox .queued + .queued .queue-lead { display: none; }
 #outbox .queued + .queued::before { content: counter(waiting); min-width: 16px; line-height: 28px;
-  text-align: center; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  text-align: center; color: var(--muted); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
 #outbox details { flex: 1; min-width: 0; }
 #outbox summary { display: block; cursor: pointer; padding: 4px 0; list-style: none; }
 #outbox summary::-webkit-details-marker { display: none; }
 #outbox .queue-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 #outbox details[open] .queue-preview, #outbox details:not([open]) .queue-collapse { display: none; }
-#outbox .queue-collapse { color: var(--muted); font-size: 12.5px; }
+#outbox .queue-collapse { color: var(--muted); font-size: var(--text-s); }
 #outbox .queue-body { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); padding: 2px 0 6px; }
 /* A queued answer to the model's questions opens to the same pairs as its bubble, without the bubble. */
 #outbox .asked-reply { display: grid; gap: 8px; white-space: normal; }
@@ -2202,16 +2202,16 @@ dialog:not(.settings):not(.rewind-dialog) .row .btn.danger:hover { background: c
 #outbox .link { flex-shrink: 0; }
 #outbox .pics img { height: 64px; }
 #outbox .queue-more { display: inline-flex; align-items: center; flex: none; gap: 7px; height: 28px;
-  padding: 0 8px 0 12px; border-radius: 8px; background: var(--fill-strong); color: var(--soft);
-  font-size: 12.5px; white-space: nowrap; }
+  padding: 0 8px 0 12px; border-radius: var(--radius-m); background: var(--fill-strong); color: var(--soft);
+  font-size: var(--text-s); white-space: nowrap; }
 #outbox .queue-more .i { width: 15px; height: 15px; }
 #outbox .queue-more[aria-expanded=true] .i { transform: rotate(180deg); }
 #outbox .link:hover, #outbox .queue-more:hover { color: var(--ink); background: var(--press); }
 #outbox :focus-visible { outline-offset: -2px; }
 @media (max-width: 560px) {
   #outbox { padding: 0 2px 0 5px; }
-  #outbox .queued { gap: 6px; font-size: 13px; }
-  #outbox .queue-lead { gap: 5px; font-size: 12px; }
+  #outbox .queued { gap: 6px; font-size: var(--text-m); }
+  #outbox .queue-lead { gap: 5px; font-size: var(--text-s); }
   #outbox .queue-lead::after { margin-left: 2px; }
   #outbox .queue-more { padding: 0 5px 0 8px; gap: 3px; }
 }
