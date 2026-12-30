@@ -84,9 +84,13 @@ def test_a_refresh_waiting_for_one_project_follows_the_next_choice_too(page, tmp
     assert page.eval("view.cwd") == target
 
 
-@pytest.mark.parametrize("stage", ["creating", "sending", "accepted"])
-def test_first_attachment_survives_reload_until_the_message_is_accepted(page, tmp_path, stage):
+@pytest.mark.parametrize("stage, existing", [
+    ("creating", False), ("sending", False), ("accepted", False), ("sending", True), ("accepted", True),
+])
+def test_attachment_survives_reload_until_the_message_is_accepted(page, tmp_path, stage, existing):
     session.set_trust(tmp_path, True)
+    if existing:
+        page.eval(f"openSession('{timeline.long_session(1)}')")
     hold = "path === '/api/sessions' && body" if stage == "creating" else "false"
     page.eval(HOLD % hold)
     page.eval("window.delayed = api; api = (path, body) => path.endsWith('/message') "
