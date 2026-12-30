@@ -674,6 +674,18 @@ def test_failed_literal_slash_message_retries_as_text(page, literal, switch, rec
     assert page.eval("view.session") == first
 
 
+def test_a_message_sent_with_outer_spaces_appears_once_in_the_input_history(page):
+    page.eval(f"openSession('{timeline.long_session(1)}').then(() => true)")
+    page.eval("window.originalApi = api; api = async (path, body) => path.endsWith('/message') "
+              "? {result: 'sent'} : originalApi(path, body)")
+    page.eval("setInput(' hello '); grow(); input.focus()")
+    ui.key(page, "Enter")
+    page.wait_for("!view.sending && input.value === ''")
+    page.eval("view.sent.push('hello')")                # as the service echoes it
+    assert page.eval("(() => { const browse = {list: []}; appendSent(browse, view.sent); "
+                     "return browse.list.filter(t => t.trim() === 'hello'); })()") == ["hello"]
+
+
 @pytest.mark.parametrize("switch", [False, True], ids=["same-chat", "other-chat"])
 @pytest.mark.parametrize("message", ["Failed message", ""], ids=["with-text", "attachments-only"])
 def test_failed_send_restores_attachments_before_newer_draft_even_after_reload(page, switch, message):
