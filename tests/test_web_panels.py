@@ -62,7 +62,7 @@ def test_cursor_movement_and_erasure_still_cancel_a_pending_wrap_after_a_style_c
     assert screen(edge + "\x1bEZ", cols=4) == "abcd\nZ"
     assert screen(edge + "\x1bDZ", cols=4) == "abcd\n   Z"
     assert screen(edge + "\x1bMZ", cols=4) == "   Z\nabcd"
-    assert screen(edge + "\tZ", cols=4) == "abcZ"
+    assert screen(edge + "\tZ", cols=4) == "abcd\nZ"                               # a tab stays at the margin
     assert screen(edge + "\rZ", cols=4) == "Zbcd"
     assert screen(edge + "\x1b[2GZ", cols=4) == "aZcd"
     assert screen(edge + "\x1b[KZ", cols=4) == "abcZ"

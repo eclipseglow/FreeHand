@@ -138,7 +138,7 @@
         case "\r": this.x = 0; this.pendingWrap = false; return;
         case "\n": case "\x0b": case "\x0c": this.pendingWrap = false; this.newline(); return;
         case "\b": if (this.x > 0) this.x--; this.pendingWrap = false; return;
-        case "\t": this.pendingWrap = false; this.x = Math.min(this.cols - 1, (Math.floor(this.x / 8) + 1) * 8); return;
+        case "\t": this.x = Math.min(this.cols - 1, (Math.floor(this.x / 8) + 1) * 8); return;
         case "\x07": case "\x00": case "\x0e": case "\x0f": return;
         default:
           if (ch < " " || ch === "\x7f") return;
