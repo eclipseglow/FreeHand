@@ -357,6 +357,31 @@ def test_unstage_a_rename_restores_both_paths_and_keeps_other_files_staged(clien
     assert not (cwd / "old.txt").exists()
 
 
+def test_failed_commit_keeps_edits_made_while_waiting(client, chrome_page):
+    page, cwd = chrome_page, client.hub.cwd
+    git(cwd, "init", "-b", "main")
+    (cwd / "notes.md").write_text("one\n")
+    git(cwd, "add", "notes.md")
+    git(cwd, "commit", "-m", "initial")
+    (cwd / "notes.md").write_text("two\n")  # Nothing staged: the real commit will fail.
+    start(page, client, create(client))
+    page.eval("freehandWorkbench.open('git')")
+    page.eval("window.realApi = api; api = async (path, body) => { "
+              "if (body?.action === 'commit') await new Promise(go => window.resumeCommit = go); "
+              "return realApi(path, body); }")
+    page.eval("window.message = document.querySelector('.git-message input'); "
+              "message.value = 'first'; message.dispatchEvent(new Event('input')); "
+              "document.querySelector('.git-commit button').click()")
+    page.wait_for("dialog.open")
+    page.eval("dialog.querySelector('.ink').click()")
+    page.wait_for("Boolean(window.resumeCommit)")
+    page.eval("message.value = 'replacement'; message.dispatchEvent(new Event('input')); resumeCommit()")
+    page.wait_for("!$('notice').hidden && !document.querySelector('.git-commit button').disabled")
+    page.eval("closeDrawer(); freehandWorkbench.open('git')")
+    assert page.eval("document.querySelector('.git-message input').value") == "replacement"
+    assert git(cwd, "log", "-1", "--format=%s").strip() == "initial"
+
+
 def test_a_commit_message_being_written_survives_staging_and_goes_once_committed(client, chrome_page):
     sid = create(client)
     cwd = client.hub.cwd

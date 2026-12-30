@@ -664,6 +664,8 @@
       const refresh = () => open("git");
       const op = async (action, extra = {}) => {
         const result = await post("git", { action, ...extra }, sid);
+        // Clear only the message that was committed, before the refreshed panel reads the draft.
+        if (action === "commit" && commitDrafts.get(data.root) === extra.message) setCommitDraft(data.root, "");
         if (result.output) toast(result.output.slice(-300));
         if (result.path) {
           await addProject(result.path);
@@ -781,10 +783,7 @@
             const commit = button("Commit staged", async () => {
               if (await confirmDialog("Commit staged files?", "Git hooks and signing run as configured. "
                 + "Only the index is committed.", "Commit")) {
-                const said = message.input.value;
-                setCommitDraft(data.root, "");
-                try { await op("commit", { message: said }); }
-                catch (err) { setCommitDraft(data.root, said); throw err; }
+                await op("commit", { message: message.input.value });
               }
             });
             // the panel's one main action, once there is something for it to act on
