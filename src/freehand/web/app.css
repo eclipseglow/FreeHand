@@ -209,7 +209,7 @@ input[type="checkbox"]:focus-visible { outline: 2px solid var(--muted); outline-
 .side-head:hover { color: var(--muted); }
 .side-head > .i { width: 11px; height: 11px; flex: none; transform: rotate(90deg); transition: transform .12s;
                   opacity: 0; }
-.side-head:hover > .i, .side-head:focus-visible > .i, section.folded > .side-head > .i { opacity: 1; }
+.side-head:hover > .i, .side-head:has(h2 :focus-visible) > .i, section.folded > .side-head > .i { opacity: 1; }
 section.folded > .side-head > .i { transform: none; }
 .side-head.stuck-top { box-shadow: 0 1px 0 var(--hair); border-radius: 0; }
 .side-head.stuck-bottom { box-shadow: 0 -1px 0 var(--hair); border-radius: 0; }

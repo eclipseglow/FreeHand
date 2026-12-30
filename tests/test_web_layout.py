@@ -262,6 +262,20 @@ def test_header_has_three_aligned_icons_with_and_without_a_project(client, chrom
     assert not chrome_page.exceptions
 
 
+def test_projects_toggle_and_add_button_are_separate_keyboard_controls(client, chrome_page):
+    page = chrome_page
+    start(page, client, wb.create(client))
+    page.set_viewport(1440, 900)
+    assert page.eval("!$('add-project').parentElement.closest('button, [role=button]')")
+    page.eval("document.querySelector('#projects .side-head [aria-expanded]').focus()")
+    press_enter(page)
+    assert page.eval("$('projects').classList.contains('folded') && document.activeElement.ariaExpanded === 'false'")
+    e2e._press(page, " ", 32)
+    assert page.eval("!$('projects').classList.contains('folded') && document.activeElement.ariaExpanded === 'true'")
+    e2e._press(page, "Tab", 9)
+    assert page.eval("document.activeElement === $('add-project')")
+
+
 def test_sidebar_section_titles_and_add_buttons_share_alignment(client, chrome_page):
     sid = wb.create(client)
     start(chrome_page, client, sid)
@@ -286,7 +300,7 @@ def test_sidebar_section_titles_and_add_buttons_share_alignment(client, chrome_p
     x, y = chrome_page.eval("(() => {const r = $('conversations-heading').getBoundingClientRect(); "
                             "return [r.x + r.width / 2, r.y + r.height / 2]})()")
     chrome_page.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y})
-    assert chrome_page.eval("document.querySelectorAll('#conversations .side-head button').length") == 1
+    assert chrome_page.eval("document.querySelectorAll('#conversations .side-tools button').length") == 1
     assert chrome_page.eval("!$('search') && !$('conversations-menu')")
     chrome_page.eval("$('new-conversation').click()")
     chrome_page.wait_for("view.session === null && view.cwd === null")

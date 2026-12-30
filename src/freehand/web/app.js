@@ -4230,11 +4230,10 @@ function setupSection(id) {
   const box = $(id), head = box.querySelector(".side-head"), root = $("sessions");
   head.before(el("div", "side-mark"));
   head.querySelector("h2").after(icon("chev"));    // after the name, as a hint: the name keeps its place
-  head.setAttribute("role", "button");
-  head.tabIndex = 0;
+  const toggle = head.querySelector("h2 button");
   const fold = (on) => {
     box.classList.toggle("folded", on);
-    head.setAttribute("aria-expanded", String(!on));
+    toggle.setAttribute("aria-expanded", String(!on));
     if (on) view.sectionsFolded.add(id); else view.sectionsFolded.delete(id);
     keep("sectionsFolded", [...view.sectionsFolded]);
     if (id === "conversations") drawConversationDot();
@@ -4250,11 +4249,8 @@ function setupSection(id) {
     markStuck();
   };
   head.addEventListener("click", (event) => { if (!event.target.closest(".side-tools")) act(); });
-  head.addEventListener("keydown", (event) => {
-    if ((event.key === "Enter" || event.key === " ") && event.target === head) { event.preventDefault(); act(); }
-  });
   box.classList.toggle("folded", view.sectionsFolded.has(id));
-  head.setAttribute("aria-expanded", String(!view.sectionsFolded.has(id)));
+  toggle.setAttribute("aria-expanded", String(!view.sectionsFolded.has(id)));
 }
 
 // Pinned sessions can appear both in their group and at the top of the sidebar.
