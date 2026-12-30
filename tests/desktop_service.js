@@ -103,6 +103,7 @@ function harness(first, installed = false, profile = ["state.json"]) {
       assert.equal(route, "/api/workbench/state", "automatic replacement must use ensure, not force a shutdown");
       h.events.push("replay");
       h.saved = JSON.parse(options.body).changes;
+      if (h.rejected) return { ok: false, status: h.rejected, json: async () => ({ error: 'Draft rejected' }) };
       return { ok: true, json: async () => ({}) };
     },
     require(name) {
@@ -114,7 +115,10 @@ function harness(first, installed = false, profile = ["state.json"]) {
           assert.equal(window, h.window);
           h.menu = Array.from(items, item => item.role ? [item.role, item.enabled !== false] : item.type);
         } }) },
-        dialog: { showMessageBox: async (_, options) => h.notices.push(options.message) },
+        dialog: { showMessageBox: async (owner, options = owner) => {
+          h.notices.push(options.message);
+          return { response: 0 };
+        } },
         BrowserWindow: FakeWindow,
         ipcMain: { on(key, cb) { handlers[key] = cb; }, handle(key, cb) { handlers[key] = cb; } },
       };
@@ -158,7 +162,9 @@ function harness(first, installed = false, profile = ["state.json"]) {
       }) };
       if (name === "./notice") return { createNotices: () => ({ close() {}, clear() {} }) };
       if (name === "./recovery") return {
+        ...require("../desktop/recovery"),
         read: () => h.recovery, ack: () => { h.recovery = {}; },
+        preserve: (_, changes) => { h.backup = changes; return 'backup.json'; },
       };
       if (name === "node:child_process") return { spawn(bin, args, options) {
         assert.equal(bin, "/fake/freehand");
@@ -226,6 +232,34 @@ async function stagedDesktop(options = {}) {
 }
 
 async function restartChecks() {
+  {
+    const h = harness({ url: NEW });
+    h.recovery = { 'freehand.draftImages': { s1: [{ data: 'YWJj', url: 'data:image/png;base64,YWJj' }] } };
+    await h.launch();
+    assert.deepEqual(h.saved, { 'freehand.draftImages': { s1: [{ data: 'YWJj' }] } });
+    assert.deepEqual(h.loads, [NEW + '#session/s1']);
+    assert.deepEqual(h.recovery, {});
+  }
+  for (const status of [400, 413]) {
+    const h = harness({ url: NEW });
+    const pending = { 'freehand.drafts': { s1: 'keep this' } };
+    h.recovery = pending;
+    h.rejected = status;
+    await h.launch();
+    assert.deepEqual(h.loads, [NEW + '#session/s1']);
+    assert.deepEqual(h.backup, pending);
+    assert.deepEqual(h.recovery, {});
+    assert.equal(h.notices.length, 1);
+  }
+  {
+    const h = harness({ url: NEW });
+    await h.launch();
+    h.rejected = 503;
+    h.outputs.push({ url: OLD });
+    await assert.rejects(h.restart(), /Draft rejected/);
+    assert.ok(h.recovery['freehand.drafts']);
+    assert.equal(h.backup, undefined);
+  }
   for (const platform of ['win32', 'linux']) {
     const profile = platform === 'linux' ? [] : 'ENOENT';
     const h = await stagedDesktop({ profile, platform, focused: true });

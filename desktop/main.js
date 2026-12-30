@@ -555,15 +555,29 @@ async function callService(route, body, url = address) {
     headers: { Authorization: `Bearer ${base.searchParams.get("token")}`, "Content-Type": "application/json" },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(10000) });
   const data = await result.json();
-  if (!result.ok) throw new Error(data.error || "The local service refused this operation.");
+  if (!result.ok) {
+    const error = new Error(data.error || "The local service refused this operation.");
+    error.status = result.status;
+    throw error;
+  }
   return data;
 }
 async function replayRecovery() {
   const changes = recovery.read(recoveryPath());
-  if (Object.keys(changes).length) {
-    await callService("/api/workbench/state", { changes });
-    recovery.ack(recoveryPath(), changes);
+  if (!Object.keys(changes).length) return;
+  try {
+    await callService("/api/workbench/state", { changes: recovery.forService(changes) });
+  } catch (error) {
+    // Retrying a rejected patch on every launch would keep the window from ever opening.
+    if (error.status !== 400 && error.status !== 413) throw error;
+    const backup = recovery.preserve(recoveryPath(), changes);
+    const answer = await dialog.showMessageBox({ type: "warning", title: "Freehand",
+      message: "Some unsaved changes could not be restored.",
+      detail: `Freehand saved a separate recovery copy at:\n${backup}`,
+      buttons: ["Continue", "Show in folder"], defaultId: 0, cancelId: 0 });
+    if (answer.response === 1) shell.showItemInFolder(backup);
   }
+  recovery.ack(recoveryPath(), changes);
 }
 async function restartService(stop = true, bin = serviceBin) {
   if (quittingFully) return;

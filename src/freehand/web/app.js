@@ -4605,14 +4605,14 @@ let draftTimer = 0;
 let firstSendDraft = null;
 let draftReady = false;
 const draftsTouched = new Set();                      // only these are this tab's to write: another tab has its own
-// The same for attachments. Their lists change in place, and a file's preview is added to it later, so what tells is a
-// copy of them as this tab last loaded or saved them.
+// Preview URLs are local to the page. After a reload a data URL would store the entire image twice.
+const storedAttachment = ({ url, ...item }) => item;
 const copyAttachments = (all) => Object.fromEntries(
-  Object.entries(all).map(([key, list]) => [key, list.map((item) => ({ ...item }))]));
+  Object.entries(all).map(([key, list]) => [key, list.map(storedAttachment)]));
 const attachmentsSaved = { "freehand.draftImages": copyAttachments(draftImages),
                            "freehand.draftFiles": copyAttachments(draftFiles) };
 const sameAttachments = (a = [], b = []) => a.length === b.length
-  && a.every((item, i) => Object.keys({ ...item, ...b[i] }).every((k) => item[k] === b[i][k]));
+  && a.every((item, i) => Object.keys({ ...item, ...b[i] }).every((k) => k === "url" || item[k] === b[i][k]));
 function saveAttachments(name, all, accepted) {
   const before = attachmentsSaved[name], now = copyAttachments(all);
   const changed = Object.keys({ ...before, ...now }).filter((key) => !sameAttachments(before[key], now[key]));
@@ -4711,7 +4711,7 @@ function syncAttachments(name, before, stored) {
     if (list?.length) {
       if (all === draftImages) restoreImageURLs(list);
       all[key] = list;
-      saved[key] = list.map((item) => ({ ...item }));  // a later save here must not write it back
+      saved[key] = list.map(storedAttachment);  // a later save here must not write it back
     } else {
       delete all[key];
       delete saved[key];
@@ -4827,7 +4827,7 @@ function restoreFollowups(events, opened = false) {
   const texts = unseen.filter((ev) => !imported(ev, "freehand.drafts", input.value)).flatMap((ev) => ev.texts);
   if (texts.length) restoreUserMessage(texts.join("\n\n"));
   for (const ev of unseen) {
-    if (!ev.images?.length || imported(ev, "freehand.draftImages", view.images)) continue;
+    if (!ev.images?.length || imported(ev, "freehand.draftImages", view.images.map(storedAttachment))) continue;
     for (const image of ev.images) {
       view.images.push({ ...image, url: image.url || `data:image/png;base64,${image.data}` });
     }
@@ -4838,7 +4838,7 @@ function restoreFollowups(events, opened = false) {
     for (const id of ids) restoredReturns.add(id);
     saveDrafts();
     window.freehandStorage.ackReturns(view.session, ids, {
-      "freehand.drafts": input.value, "freehand.draftImages": view.images,
+      "freehand.drafts": input.value, "freehand.draftImages": view.images.map(storedAttachment),
     });
   }
   notice("Queued messages were not sent; they are back in the input.");

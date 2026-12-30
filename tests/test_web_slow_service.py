@@ -84,6 +84,25 @@ def test_a_refresh_waiting_for_one_project_follows_the_next_choice_too(page, tmp
     assert page.eval("view.cwd") == target
 
 
+def test_editing_a_reloaded_image_draft_does_not_store_a_second_copy_of_the_pixels(page):
+    def attach(name, count):
+        page.eval("document.createElement('canvas').toBlob(blob => "
+                  f"attach([new File([blob], '{name}.png', {{type:'image/png'}})]))")
+        page.wait_for(f"view.images.length === {count} && !pendingAttachments().length")
+        assert page.eval("saveDrafts(); freehandStorage.flush()")
+
+    attach('first', 1)
+    key = page.eval("draftKey()")
+    page.eval("window.beforeReload = true")
+    page.call("Page.reload")
+    page.wait_for("!window.beforeReload && document.querySelector('#thumbs img')?.naturalWidth > 0")
+    attach('second', 2)
+    saved = json.loads(workbench_state.read()['freehand.draftImages'])[key]
+    assert [image['name'] for image in saved] == ['first.png', 'second.png']
+    assert all(image['data'] and 'url' not in image for image in saved)
+    assert page.eval("view.images.every(image => Boolean(image.url))")
+
+
 @pytest.mark.parametrize("stage", ["creating", "sending", "accepted"])
 def test_first_attachment_survives_reload_until_the_message_is_accepted(page, tmp_path, stage):
     session.set_trust(tmp_path, True)

@@ -33,4 +33,24 @@ function ack(file, changes) {
   }
   write(file, data);
 }
-module.exports = { read, save, ack };
+// Older versions wrote preview URLs alongside the image bytes. Keep the original patch for ack().
+function forService(changes) {
+  const images = changes["freehand.draftImages"];
+  if (!object(images)) return changes;
+  const drafts = { ...images };
+  for (const [key, list] of Object.entries(images)) {
+    if (!Array.isArray(list)) continue;                 // null deletes a draft
+    drafts[key] = list.map(image => {
+      if (!image?.data || !image.url) return image;
+      const { url, ...stored } = image;
+      return stored;
+    });
+  }
+  return { ...changes, "freehand.draftImages": drafts };
+}
+function preserve(file, changes) {
+  const backup = path.join(path.dirname(file), `draft-recovery-${Date.now()}.json`);
+  fs.writeFileSync(backup, JSON.stringify(changes), { flag: "wx", mode: 0o600 });
+  return backup;
+}
+module.exports = { read, save, ack, forService, preserve };
