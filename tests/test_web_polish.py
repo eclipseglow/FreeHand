@@ -94,7 +94,8 @@ def test_sent_time_uses_the_messages_own_timestamp_on_hover_and_focus(page):
       const actions = log.querySelector('.you .acts'), time = actions.querySelector('time');
       const sent = new Date(1732500000000);
       return getComputedStyle(actions).opacity === '1' && time.dateTime === sent.toISOString()
-        && time.title === sent.toLocaleString() && time.textContent === sent.toTimeString().slice(0, 5)
+        && time.title === sent.toLocaleString(freehandI18n.dateLocale())
+        && time.textContent === clockTime(sent.getTime())
         && time.getBoundingClientRect().right <= actions.querySelector('button').getBoundingClientRect().left;
     })()""")
     page.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": 1, "y": 1})
@@ -102,6 +103,10 @@ def test_sent_time_uses_the_messages_own_timestamp_on_hover_and_focus(page):
         page.wait_for("getComputedStyle(log.querySelector('.you .acts')).opacity === '0'")
     page.eval("log.querySelector('.you .acts button').focus()")
     page.wait_for("getComputedStyle(log.querySelector('.you .acts')).opacity === '1'")
+    english = page.eval("log.querySelector('.you time').textContent")
+    page.eval("freehandLanguage('zh')")
+    assert page.eval("log.querySelector('.you time').textContent === clockTime(1732500000000)")
+    assert page.eval("log.querySelector('.you time').textContent") != english
 
 
 def test_live_message_shows_the_send_time_before_a_reply_arrives(page):

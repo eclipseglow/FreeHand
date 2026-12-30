@@ -1571,9 +1571,9 @@ function userNode(ev, sent) {
   const actions = el("div", "acts");
   if (sent > 0) {
     const date = new Date(sent);
-    const time = el("time", "", date.toTimeString().slice(0, 5));
+    const time = el("time", "", clockTime(sent));
     time.dateTime = date.toISOString();
-    time.title = date.toLocaleString();
+    time.title = date.toLocaleString(freehandI18n.dateLocale());
     actions.append(time);
   }
   const action = (name, title, act, cls = "") => {
@@ -5251,7 +5251,7 @@ function fileTip(name, count) {
 
 addEventListener("freehand-language", () => {
   if (view.overview) drawSessions();
-  for (const time of log.querySelectorAll(".foot time[datetime]")) {
+  for (const time of log.querySelectorAll(".foot time[datetime], .you .acts time[datetime]")) {
     const date = new Date(time.dateTime);
     time.textContent = clockTime(date.getTime());
     time.title = date.toLocaleString(freehandI18n.dateLocale());
