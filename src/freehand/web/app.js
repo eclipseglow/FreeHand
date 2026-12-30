@@ -245,7 +245,12 @@ function placeToasts() {
   }
   // Keeping the host inside the active dialog also keeps Undo buttons out of the modal's inert subtree.
   if (popover && host.childElementCount && !host.matches(":popover-open")) host.showPopover();
+  // Show the newest three notices together. Measure layout, not the entrance animation's translated bounds.
+  const last = host.lastElementChild, start = host.children[host.childElementCount - 3];
+  const height = last ? last.offsetTop + last.offsetHeight : 0;
+  host.style.height = start ? `${height - start.offsetTop}px` : "";
   clearOfComposer(parent === document.body);
+  host.classList.toggle("scrolling", height > host.clientHeight);
 }
 
 // Over the page itself a notice is centred on the conversation, not the window, and stands above the composer when
@@ -276,6 +281,7 @@ function toast(text, action = null, mark = null) {
   const pause = () => clearTimeout(timer);
   const leave = () => {
     if (!node.isConnected) return;
+    if (host.matches(".scrolling:is(:hover, :focus-within)")) { arm(); return; }
     node.classList.add("out");
     setTimeout(() => node.remove(), 200);
   };
@@ -302,8 +308,10 @@ function toast(text, action = null, mark = null) {
     new MutationObserver(() => placeToasts()).observe($("latest"), { attributes: true, attributeFilter: ["hidden"] });
     addEventListener("resize", () => placeToasts());
   }
+  const follow = !host.classList.contains("scrolling") || host.scrollHeight - host.scrollTop <= host.clientHeight + 1;
   host.append(node);
   placeToasts();
+  if (follow && host.classList.contains("scrolling")) host.scrollTop = host.scrollHeight;
   arm();
   return node;
 }

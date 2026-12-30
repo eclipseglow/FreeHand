@@ -1012,10 +1012,13 @@ dialog.rewind-dialog { width: min(580px, calc(100vw - 32px)); padding: 22px 24px
 .lede.warn { color: var(--amber); margin-top: 8px; }
 
 #toasts { position: fixed; inset: auto; left: var(--toast-x, 50%);
-          bottom: var(--toast-bottom, max(24px, env(safe-area-inset-bottom)));
+          --offset: var(--toast-bottom, max(24px, env(safe-area-inset-bottom)));
+          bottom: var(--offset); max-height: min(40dvh, calc(100dvh - var(--offset) - 12px));
           transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center;
           width: max-content; max-width: min(520px, calc(100vw - 32px)); margin: 0; padding: 0; border: 0;
           background: transparent; color: var(--ink); overflow: visible; z-index: 50; pointer-events: none; }
+#toasts.scrolling { overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; scrollbar-width: thin; }
+#toasts > .toast { flex: none; }
 #toasts[popover]:not(:popover-open) { display: none; }
 #toasts::backdrop { background: transparent; pointer-events: none; }
 /* a notice at the foot: a dark, quiet capsule over either theme, the way system HUDs read */
