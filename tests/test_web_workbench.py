@@ -674,6 +674,23 @@ def test_drive_paths_are_navigable_and_match_git_in_changed_files(client, chrome
     assert not page.exceptions and not client.hub.controller(sid).agent.meta['model_calls']
 
 
+def test_git_diff_header_uses_the_filename_even_when_git_quotes_non_ascii_paths(client, chrome_page):
+    page, cwd = chrome_page, client.hub.cwd
+    name = "файл проверки.txt"
+    git(cwd, "init", "-b", "main")
+    git(cwd, "config", "core.quotePath", "true")
+    (cwd / name).write_text("old\n")
+    git(cwd, "add", name)
+    git(cwd, "commit", "-m", "initial")
+    (cwd / name).write_text("new\n")
+    start(page, client, create(client))
+    page.eval("freehandWorkbench.open('git')")
+    page.wait_for("Boolean(document.querySelector('.git-patch .d-file'))")
+    assert page.eval("document.querySelector('.git-patch summary span').textContent") == name
+    assert page.eval("document.querySelector('.git-patch .d-file').dataset.path") == name
+    assert git(cwd, "config", "core.quotePath").strip() == "true"
+
+
 def test_the_git_panel_of_a_folder_outside_a_repository_explains_and_offers_nothing_to_retry(client, chrome_page):
     sid = create(client)
     start(chrome_page, client, sid)
