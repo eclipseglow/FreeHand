@@ -4546,7 +4546,11 @@ function beginNavigation(reading = null) {
   return sessionLoad;
 }
 
+// Sent previews still open in the picture viewer until we leave the conversation. Drafts own their URLs separately.
+let sentImageURLs = new Set();
 function stopListening() {
+  for (const url of sentImageURLs) URL.revokeObjectURL(url);
+  sentImageURLs = new Set();
   clearTimeout(view.assetTimer);
   clearTimeout(changedTimer);
   view.assetTimer = null;
@@ -5466,7 +5470,12 @@ function waitingNode(entry) {
     try {
       // Read attachments before withdrawing: a failed read must leave the message safely in the queue.
       const images = await Promise.all((entry.images || []).map(async (image) => {
-        if (image.data) return image;
+        if (image.data) {
+          // A legacy queue uses the sent preview. A withdrawn draft must survive leaving this conversation.
+          const copy = { ...image };
+          restoreImageURLs([copy]);
+          return copy;
+        }
         const response = await fetch(`/api/sessions/${sid}/queued-images/${image.picture}`,
                                      { headers: window.freehandAuthHeaders() });
         if (!response.ok) throw new Error("This image could not be read back");
@@ -5638,7 +5647,14 @@ async function send(mode = "steer") {
     view.sentPics = pics;
     const body = { mode, text: message, images: images.map(({ name, data }) => ({ name, data })) };
     const sentSession = view.session, sentState = view.state;
+    const previews = sentImageURLs;
     const { result } = await api(at("message"), body);
+    // Wait for acceptance: giveBack() needs the original URLs on failure. Navigation can beat the reply.
+    for (const url of pics || []) {
+      if (!url.startsWith("blob:")) continue;
+      if (previews === sentImageURLs) previews.add(url);
+      else URL.revokeObjectURL(url);
+    }
     if (view.session !== sentSession) return;
     if (result === "queued") {
       first?.remove();
