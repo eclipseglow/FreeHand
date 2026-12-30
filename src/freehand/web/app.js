@@ -4637,7 +4637,7 @@ function saveDrafts({ accepted } = {}) {
       if (key in drafts) stored[key] = drafts[key];
     }
     draftsTouched.clear();
-    // Keep unacknowledged attachments in the recovery copy, not in the live composer.
+    // Keep an unacknowledged message in the recovery copy, not in the live composer.
     if (pending?.text && (edited || (pending.savedKey !== pending.key && !(pending.key in stored)))) {
       pending.savedKey = pending.key;
       pending.savedText = [pending.text, drafts[pending.key]].filter(Boolean).join("\n\n");
@@ -5703,10 +5703,8 @@ async function send(mode = "steer") {
     const back = key.startsWith("new:") ? () => openFolder(key.slice(4) || null) : () => guard(openSession)(key);
     toast("Message not sent. It is kept as a draft where you wrote it.", ["Go back", back]);
   };
-  if (images.length || files.length) {
-    // The draft key moves from the welcome page to the new session as soon as it opens.
-    pendingSendDraft = { get key() { return key; }, text: input.value, images, files };
-  }
+  // The draft key moves from the welcome page to the new session as soon as it opens.
+  pendingSendDraft = { get key() { return key; }, text: input.value, images, files };
   input.value = "";
   view.images = [];
   view.files = [];

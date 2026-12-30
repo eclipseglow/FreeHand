@@ -120,6 +120,28 @@ def test_attachment_survives_reload_until_the_message_is_accepted(page, tmp_path
     assert page.eval("view.images.map(i => i.name)") == ([] if stage == "accepted" else ["shot.png"])
 
 
+@pytest.mark.parametrize("existing", [False, True])
+@pytest.mark.parametrize("accepted", [False, True])
+def test_a_text_message_survives_reload_until_it_is_accepted(page, tmp_path, existing, accepted):
+    session.set_trust(tmp_path, True)
+    if existing:
+        page.eval(f"openSession('{timeline.long_session(1)}')")
+    page.eval(HOLD % "false")
+    page.eval("window.delayed = api; api = (path, body) => path.endsWith('/message') "
+              "? new Promise(go => window.accept = () => go({result:'sent'})) : delayed(path, body)")
+    page.eval("input.value = 'unsent'; grow(); void send()")
+    page.wait_for("Boolean(window.accept)")
+    assert page.eval("input.value") == ""
+    assert page.eval("saveDrafts(); freehandStorage.flush()")
+    if accepted:
+        page.eval("accept()")
+        page.wait_for("!view.sending")
+        assert page.eval("saveDrafts(); freehandStorage.flush()")
+    page.call("Page.reload")
+    page.wait_for("!window.delayed && typeof view !== 'undefined' && view.overview && view.stream?.readyState === 1")
+    assert page.eval("input.value") == ("" if accepted else "unsent")
+
+
 @pytest.mark.parametrize("first, replace", [("first", False), ("first", True), ("", False)])
 def test_first_send_cleanup_keeps_another_tabs_newer_draft(page, tmp_path, first, replace):
     session.set_trust(tmp_path, True)
