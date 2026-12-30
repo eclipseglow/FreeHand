@@ -33,7 +33,7 @@ import threading
 import time
 import urllib.parse
 import zlib
-from collections import Counter
+from collections import Counter, OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable, Literal
@@ -68,6 +68,7 @@ def themed(page: bytes) -> bytes:
     return page.replace(b'<html lang="en">', b'<html lang="en" data-theme="' + theme.encode() + b'">', 1)
 
 
+MAX_IDLE_CONTROLLERS = 8      # keep recently viewed histories warm without polling every chat ever opened
 PING_S = 15.0                  # a comment line this often keeps an idle event stream open through proxies and sleeps
 TICKET_TTL_S = 1800.0          # a short-lived, path-scoped ticket for URLs that cannot carry an Authorization header
 TICKET_ROUTES = frozenset({"images", "queued-images", "file", "pdf", "events"})
@@ -322,7 +323,9 @@ class Hub:
         self.cwd = cwd.resolve()
         self.token = secrets.token_urlsafe(24)
         self.tickets: dict[str, tuple[str, float]] = {}
-        self.controllers: dict[str, Controller] = {}
+        self.controllers: OrderedDict[str, Controller] = OrderedDict()
+        self._requests: dict[int, set[Controller]] = {}
+        self._seq_floor = 0
         self.sidebar_index = session.SidebarIndex()
         self.search_index = session_search.Index(lambda: self.listed_sessions(_interactive))
         self.lock = threading.Lock()
@@ -405,8 +408,37 @@ class Hub:
                 d = session.sessions_dir() / sid
                 if "/" in sid or sid in (".", "..") or not (d / "session.json").is_file():
                     raise ApiError(404, "No such session.")
-                self.controllers[sid] = Controller(d, Path(session.info(d).get("cwd") or self.cwd), user_input=True)
-            return self.controllers[sid]
+                c = Controller(d, Path(session.info(d).get("cwd") or self.cwd), user_input=True)
+                c.seq = self._seq_floor
+                self.controllers[sid] = c
+            self.controllers.move_to_end(sid)
+            c = self.controllers[sid]
+            held = self._requests.get(threading.get_ident())
+            if held is not None:
+                held.add(c)
+            self._trim_idle()
+            return c
+
+    def _trim_idle(self) -> None:
+        """Called under the hub lock. Never block a request waiting on another session's turn."""
+        if len(self.controllers) <= MAX_IDLE_CONTROLLERS:
+            return
+        held = set().union(*self._requests.values())
+        kept = 0
+        for sid, c in reversed(list(self.controllers.items())):
+            if c in held or not c.lock.acquire(blocking=False):
+                continue
+            try:
+                if not c.can_evict():
+                    continue
+                kept += 1
+                if kept > MAX_IDLE_CONTROLLERS:
+                    # An EventSource reconnecting with an old Last-Event-ID must get a snapshot, not an empty replay.
+                    self._seq_floor = max(self._seq_floor, c.seq + 1)
+                    c.closed = True
+                    del self.controllers[sid]
+            finally:
+                c.lock.release()
 
     def listed_sessions(self, include: Callable[[dict[str, Any]], bool] | None = None) -> list[dict[str, Any]]:
         # Activity and usage need all runs and their metadata. Sidebar lists need only matching summaries.
@@ -953,9 +985,7 @@ class Hub:
             d = session.create(cwd, interactive=True, web=True, config=config)
         if str(cwd) in ((session.load_settings().get("web_projects") or {}).get("hidden") or []):
             self.list_project(cwd, True)              # worked in again: it is a project of the sidebar again
-        with self.lock:
-            self.controllers[d.name] = Controller(d, Path(session.info(d)["cwd"]), user_input=True)
-            return self.controllers[d.name]
+        return self.controller(d.name)
 
 
 def unexpected(exc: Exception) -> dict[str, Any]:
@@ -970,6 +1000,18 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "freehand"
     protocol_version = "HTTP/1.1"
     hub: Hub
+
+    def handle_one_request(self) -> None:
+        # A handler can be between looking up a controller and subscribing or starting a turn on it.
+        ident = threading.get_ident()
+        with self.hub.lock:
+            self.hub._requests[ident] = set()
+        try:
+            super().handle_one_request()
+        finally:
+            with self.hub.lock:
+                if self.hub._requests.pop(ident):
+                    self.hub._trim_idle()
 
     def log_message(self, *args: Any) -> None:     # the terminal that started the server stays quiet
         pass
