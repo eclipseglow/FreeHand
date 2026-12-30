@@ -513,6 +513,45 @@ def test_a_late_project_cannot_take_over_a_newer_draft(page, tmp_path, other, vi
     assert page.eval(f"drafts[{json.dumps('new:' + other)}]") == "Away draft"
 
 
+@pytest.mark.parametrize("stage", ["preview", "confirmation", "result"])
+def test_undo_stays_with_the_chat_that_requested_it(page, stage):
+    first, other = timeline.long_session(1), timeline.long_session(1)
+    page.eval(f"openSession('{first}')")
+    page.eval("""
+        window.originalApi = api;
+        window.posts = [];
+        const original = view.state;
+        api = async (path, body, signal) => {
+          if (path.endsWith('/changes') && !window.preview) {
+            return new Promise(resolve => window.preview = () => resolve({
+              files: [{status: 'A', path: 'first.txt'}], label: 'First change'
+            }));
+          }
+          if (path.endsWith('/undo')) {
+            posts.push(path);
+            return new Promise(resolve => window.result = () => resolve({state: original, files: [{}]}));
+          }
+          return originalApi(path, body, signal);
+        };
+        window.pendingUndo = undo().then(() => window.finishedUndo = true);
+        void 0;
+    """)
+    if stage != "preview":
+        page.eval("preview()")
+        page.wait_for("dialog.open && dialog.textContent.includes('first.txt')")
+    confirm = "dialog.querySelector('.row button:last-child').click()"
+    if stage == "result":
+        page.eval(confirm)
+        page.wait_for("Boolean(window.result)")
+    page.eval(f"openSession('{other}')")
+    page.eval({"preview": "preview()", "confirmation": confirm, "result": "result()"}[stage])
+    page.wait_for("window.finishedUndo || dialog.open || Boolean(window.result)")
+    assert not page.eval("dialog.open")
+    assert page.eval("posts") == ([f"/api/sessions/{first}/undo"] if stage == "result" else [])
+    assert page.eval("pendingUndo")
+    assert page.eval("view.state.id") == other
+
+
 def test_a_slow_command_list_cannot_replace_the_next_sessions_commands(page):
     first, last = timeline.long_session(1), timeline.long_session(1)
     page.eval(HOLD % f"path.startsWith('/api/commands?') && path.includes('{first}')")
