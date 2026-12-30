@@ -283,6 +283,8 @@ def test_late_stage_response_leaves_the_current_view_alone(client, chrome_page, 
 def test_history_opened_during_a_commit_shows_the_new_commit(client, chrome_page):
     page, cwd = chrome_page, client.hub.cwd
     git(cwd, "init", "-b", "main")
+    git(cwd, "config", "user.name", "Test")             # the page commits without the helper's identity
+    git(cwd, "config", "user.email", "test@example.com")
     (cwd / "a.txt").write_text("one\n")
     git(cwd, "add", "a.txt")
     git(cwd, "commit", "-m", "first")
