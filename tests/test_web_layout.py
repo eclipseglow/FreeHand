@@ -293,6 +293,19 @@ def test_sidebar_section_titles_and_add_buttons_share_alignment(client, chrome_p
     assert not chrome_page.exceptions
 
 
+def test_sidebar_search_accessible_name_includes_its_visible_label(client, chrome_page):
+    page = chrome_page
+    start(page, client, wb.create(client))
+    root = page.call("DOM.getDocument")["root"]["nodeId"]
+    button = page.call("DOM.querySelector", {"nodeId": root, "selector": "#quick"})["nodeId"]
+    for language in ("ru", "en", "zh"):
+        page.eval(f"freehandLanguage('{language}')")
+        label = page.eval("$('quick').innerText")
+        tree = page.call("Accessibility.getPartialAXTree", {"nodeId": button, "fetchRelatives": False})
+        name = tree["nodes"][0]["name"]["value"]
+        assert label and "".join(label.split()) in "".join(name.split())
+
+
 def test_sidebar_search_and_inbox_are_reachable_without_project_tabs(client, chrome_page):
     sid = wb.create(client, True)
     start(chrome_page, client, sid)
