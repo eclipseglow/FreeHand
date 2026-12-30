@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from freehand import server, session
 from test_server import Client
 import test_web_e2e as e2e
@@ -331,6 +333,39 @@ def test_context_settings_are_opt_in_and_save_current_or_new_defaults(client, ch
     assert client.hub.controller(sid).agent.cfg["compaction"]["enabled"]
     assert client.hub.controller(sid).agent.meta["model_calls"] == 0
     assert not chrome_page.exceptions
+
+
+@pytest.mark.parametrize("history", [False, True])
+def test_late_git_patches_do_not_replace_the_last_file_or_commit(client, chrome_page, history):
+    page, cwd = chrome_page, client.hub.cwd
+    git(cwd, "init", "-b", "main")
+    for name in ("a.txt", "b.txt"):
+        (cwd / name).write_text("original\n")
+        git(cwd, "add", name)
+        git(cwd, "commit", "-m", f"Add {name}")
+        (cwd / name).write_text(f"edited {name}\n")
+    start(page, client, create(client))
+    page.eval("freehandWorkbench.open('git')")
+    page.wait_for("document.querySelector('.git-patch')?.textContent.includes('edited a.txt')")
+    if history:
+        page.eval("document.querySelector('.git-tabs [data-name=History]').click()")
+        first, second = ".commit-row:nth-child(2)", ".commit-row:first-child"
+    else:
+        first, second = '[data-path="a.txt"] .file-name', '[data-path="b.txt"] .file-name'
+    page.eval("window.realApi = api; api = async (path, body) => { "
+              "const data = await realApi(path, body); "
+              "if (data?.patch && !window.release) await new Promise(go => window.release = go); "
+              "return data; }")
+    page.eval(f"document.querySelector('{first}').click()")
+    page.wait_for("Boolean(window.release)")
+    page.eval(f"document.querySelector('{second}').click()")
+    expected = "Add b.txt" if history else "edited b.txt"
+    patch = f"document.querySelector('.git-patch').textContent.includes('{expected}')"
+    page.wait_for(patch)
+    page.eval("release()")
+    assert page.eval(patch)
+    if not history:
+        assert page.eval("document.querySelector('.git-files .on').dataset.path") == "b.txt"
 
 
 def test_unstage_a_rename_restores_both_paths_and_keeps_other_files_staged(client, chrome_page):

@@ -703,6 +703,7 @@
       const heading = row(summary, more);
       heading.classList.add("git-heading");
       body.replaceChildren(heading, tabs, content);
+      let patchRequest = 0;
       const views = {
         Changes() {
           const chosen = new Set(), list = el("div", "git-files"), patch = el("div", "git-patch diff");
@@ -710,12 +711,12 @@
           selection.hidden = true;
           selection.classList.add("git-selection");
           patch.tabIndex = 0;
-          const detail = el("div", "wb-review"), selected = { path: "", staged: false };
+          const detail = el("div", "wb-review");
           const show = async (file, staged) => {
-            selected.path = file.path; selected.staged = staged;
+            const id = ++patchRequest;
             const diff = await request("git-diff", { path: file.path, staged: staged ? "1" : "0",
               untracked: file.index === "?" ? "1" : "0" }, sid);
-            if (!active(body)) return;
+            if (id !== patchRequest || !active(list)) return;
             // coloured as the conversation's diffs are, and opened with the file rather than below the fold
             patch.innerHTML = diff.patch ? diffHtml(diff.patch) : "";
             if (!diff.patch) patch.textContent = "No textual difference.";
@@ -804,7 +805,9 @@
           const detail = el("pre", "git-patch");
           for (const line of data.log.split("\n").filter(Boolean)) {
             content.append(button(line, async () => {
+              const id = ++patchRequest;
               const found = await request("git-commit", { commit: line.split("\t")[0] }, sid);
+              if (id !== patchRequest || !active(detail)) return;
               detail.textContent = found.patch + (found.cut ? "\n[Truncated]" : "");
             }, "commit-row"));
           }
