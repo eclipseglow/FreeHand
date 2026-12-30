@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from freehand import server, session
 from test_server import Client
 import test_web_e2e as e2e
@@ -244,6 +246,38 @@ def test_delayed_stream_greeting_does_not_steal_workbench_focus(client, chrome_p
     chrome_page.eval("opening")
     assert chrome_page.eval("document.activeElement.matches('#inbox')")
     chrome_page.eval("window.EventSource = originalEvents")
+
+
+@pytest.mark.parametrize("destination", ["files", "history", "closed", "conversation"])
+def test_late_stage_response_leaves_the_current_view_alone(client, chrome_page, destination):
+    page, cwd = chrome_page, client.hub.cwd
+    git(cwd, "init", "-b", "main")
+    (cwd / "a.txt").write_text("new\n")
+    start(page, client, create(client))
+    page.eval("freehandWorkbench.open('git')")
+    page.eval("window.realApi = api; api = async (path, body) => { "
+              "const data = await realApi(path, body); "
+              "if (body?.action === 'stage') await new Promise(go => window.releaseStage = go); "
+              "return data; }")
+    page.eval("document.querySelector('.git-files input').click(); "
+              "document.querySelector('.git-selection button').click()")
+    page.wait_for("Boolean(window.releaseStage)")
+    assert git(cwd, "diff", "--cached", "--name-only").strip() == "a.txt"
+    if destination == "files":
+        page.eval("freehandWorkbench.open('files')")
+    elif destination == "history":
+        page.eval("document.querySelector('.git-tabs [data-name=History]').click()")
+    elif destination == "closed":
+        page.eval("closeDrawer()")
+    else:
+        page.eval(f"openSession({json.dumps(create(client))})")
+    page.eval("releaseStage()")
+    if destination == "files":
+        assert page.eval("Boolean(document.querySelector('.file-tree'))")
+    elif destination == "history":
+        assert page.eval("document.querySelector('.git-tabs .on')?.dataset.name") == "History"
+    else:
+        assert page.eval("$('drawer').hidden")
 
 
 def test_overview_commits_shows_the_branch_and_settings_is_one_window(client, chrome_page):

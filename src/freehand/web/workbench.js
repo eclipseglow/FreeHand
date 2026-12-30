@@ -661,14 +661,16 @@
         return;
       }
       const content = el("div", "git-content"), tabs = el("div", "wb-tabs git-tabs");
-      const refresh = () => open("git");
       const op = async (action, extra = {}) => {
+        const tab = tabs.querySelector(".on");
         const result = await post("git", { action, ...extra }, sid);
         if (result.output) toast(result.output.slice(-300));
         if (result.path) {
           await addProject(result.path);
           toast("Worktree created. New conversations here have an isolated working folder.");
-        } else await refresh();
+        } else if (sid === view.session && active(body) && tab?.classList.contains("on")) {
+          await open("git");
+        }
       };
       const remote = async (action) => {
         const where = action === "push" && data.push_to ? ` Push goes to ${data.push_to}.` : "";
