@@ -370,6 +370,8 @@ class Hub:
         self.token = secrets.token_urlsafe(24)
         self.tickets: dict[str, tuple[str, float]] = {}
         self.controllers: OrderedDict[str, Controller] = OrderedDict()
+        # Put back may still be visible (hover pauses the toast) when its chat leaves the idle cache.
+        self.file_reverts: OrderedDict[str, dict[str, tuple[str, list[str]]]] = OrderedDict()
         self._requests: dict[int, set[Controller]] = {}
         self._seq_floor = 0
         self.sidebar_index = session.SidebarIndex()
@@ -515,6 +517,7 @@ class Hub:
                 c = Controller(d, Path(session.info(d).get("cwd") or self.cwd), user_input=True)
                 c.seq = self._seq_floor
                 self.controllers[sid] = c
+                c.file_reverts = self.file_reverts.pop(sid, {})
             self.controllers.move_to_end(sid)
             c = self.controllers[sid]
             held = self._requests.get(threading.get_ident())
@@ -540,6 +543,10 @@ class Hub:
                     # An EventSource reconnecting with an old Last-Event-ID must get a snapshot, not an empty replay.
                     self._seq_floor = max(self._seq_floor, c.seq + 1)
                     c.closed = True
+                    if c.file_reverts:
+                        self.file_reverts[sid] = c.file_reverts
+                        if len(self.file_reverts) > MAX_IDLE_CONTROLLERS:
+                            self.file_reverts.popitem(last=False)
                     del self.controllers[sid]
             finally:
                 c.lock.release()

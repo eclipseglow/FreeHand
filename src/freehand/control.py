@@ -327,7 +327,7 @@ class Controller:
         self.pending: dict[str, Any] = {}       # settings chosen mid-turn take effect once it is over
         self.tail: threading.Event | None = None          # set to stop reading the running command's output
         # Several file-revert notices can be visible at once. Never use the forced rewind's recovery slot.
-        self._file_reverts: dict[str, tuple[str, list[str]]] = {}
+        self.file_reverts: dict[str, tuple[str, list[str]]] = {}
         self._last_snap: threading.Event | None = None    # latest background snapshot, awaited by undo/rewind/branch
         self.retry: dict[str, Any] | None = None
         self.doing: dict[str, Any] | None = None          # what a working turn is at now, for Activity to show
@@ -600,8 +600,8 @@ class Controller:
             self._closed.clear()
 
     def can_evict(self) -> bool:
-        """Under the controller lock: don't lose state that cannot be rebuilt from disk."""
-        return not (self.busy or self.elsewhere or self.listeners or self.pending_returns or self._file_reverts
+        """Under the controller lock: the hub retains file recoveries separately from the controller."""
+        return not (self.busy or self.elsewhere or self.listeners or self.pending_returns
                     or self.questions.pending or (self._last_snap and not self._last_snap.is_set())
                     or self.suggestions.saved.get("status") == "pending")
 
@@ -1302,9 +1302,9 @@ class Controller:
         except SnapshotError as exc:
             raise ControlError(f"The files could not be restored: {exc}") from None
         if done:
-            self._file_reverts[before] = (last["commit"], [p for _, p in done])
-            if len(self._file_reverts) > 16:
-                del self._file_reverts[next(iter(self._file_reverts))]
+            self.file_reverts[before] = (last["commit"], [p for _, p in done])
+            if len(self.file_reverts) > 16:
+                del self.file_reverts[next(iter(self.file_reverts))]
             files = ", ".join(p for _, p in done[:20]) + (f" and {len(done) - 20} more" if len(done) > 20 else "")
             self.agent.notes.append(f"[harness] the user undid the file changes made since their message "
                                     f"“{last['label']}”; these files are back to their earlier state: {files}.")
@@ -1398,10 +1398,10 @@ class Controller:
         self._wait_snapshot()
         expected = None
         if recovery is not None:
-            if recovery not in self._file_reverts:
+            if recovery not in self.file_reverts:
                 raise ControlError("This file recovery is no longer available.")
             before = recovery
-            expected, paths = self._file_reverts[recovery]
+            expected, paths = self.file_reverts[recovery]
         elif self.snaps.overwritten:
             before, paths = self.snaps.overwritten
         else:
@@ -1411,7 +1411,7 @@ class Controller:
         except SnapshotError as exc:
             raise ControlError(f"The files could not be restored: {exc}") from None
         if recovery is not None:
-            self._file_reverts.pop(recovery, None)
+            self.file_reverts.pop(recovery, None)
         else:
             self.snaps.overwritten = None
         if done:
