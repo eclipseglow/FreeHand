@@ -22,6 +22,20 @@ def start(page, client, sid):
     page.wait_for(f"view.session === {json.dumps(sid)} && Boolean(view.state) && Boolean(window.freehandWorkbench)")
 
 
+def test_settings_keeps_its_column_layout_while_closing(client, chrome_page):
+    page = chrome_page
+    page.set_viewport(420, 480)
+    start(page, client, create(client))
+    page.eval("void openSettings('appearance')")
+    page.wait_for("dialog.open && Boolean(dialog.querySelector('.page-head h2'))")
+    assert page.eval("""(() => {
+      const direction = () => getComputedStyle(dialog).flexDirection;
+      const open = direction();
+      dialog.querySelector('.settings-close').click();
+      return [open, dialog.open, direction()];
+    })()""") == ["column", False, "column"]
+
+
 def test_sidebar_updates_skip_translated_history(client, chrome_page):
     page = chrome_page
     start(page, client, create(client))
