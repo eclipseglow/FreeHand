@@ -876,13 +876,16 @@ class Workbench:
                 from freehand import gitflow
                 out = ""
                 require(operation == "commit-all" or data.get("confirm") is True, "Confirm the push.")
-                if operation in ("commit-all", "commit-push"):
-                    out = gitflow.commit_all(root, data.get("message"))
+                message = data.get("message")
+                commit_for_pr = operation == "create-pr" and isinstance(message, str) and bool(message.strip())
+                if operation == "commit-push" or commit_for_pr:
+                    # Check before staging as well as at push time. Two local branches can share a target.
+                    gitflow.checked_push_plan(root, None, data.get("expect"), data.get("branch"))
+                if operation in ("commit-all", "commit-push") or commit_for_pr:
+                    out = gitflow.commit_all(root, message)
                 if operation in ("commit-push", "push-auto"):
                     out += gitflow.push(root, expect=data.get("expect"))
                 if operation == "create-pr":
-                    if isinstance(data.get("message"), str) and data["message"].strip():
-                        out = gitflow.commit_all(root, data["message"])
                     return {**gitflow.create_pr(root, str(data.get("title") or ""), str(data.get("body") or ""),
                                                 expect=data.get("expect")),
                             "commit": out}

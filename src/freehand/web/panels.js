@@ -177,7 +177,7 @@
       const message = await commitMessage(); if (!message) return;
       if (!await sure(tr("Commit and push?"), tr("All changes are committed on $1 and pushed to $2.",
         s.branch, to), tr("Commit & push"))) return;
-      result = await post("git", { action: "commit-push", message, confirm: true, expect });
+      result = await post("git", { action: "commit-push", message, confirm: true, expect, branch: s.branch });
       toast(tr("Committed and pushed"));
     } else if (action === "commit-push-pr" || action === "push-pr" || action === "pr") {
       const message = action === "commit-push-pr" ? await commitMessage() : "";
@@ -187,7 +187,7 @@
       if (!await sure(tr("Open a pull request?"),
         tr("$1 is pushed to $2 and a pull request into $3 is opened $4.",
           s.branch, s.remote, s.default, how), tr("Continue"))) return;
-      result = await post("git", { action: "create-pr", message, confirm: true, expect });
+      result = await post("git", { action: "create-pr", message, confirm: true, expect, branch: s.branch });
       if (result.url) openUrl(result.url);
       toast(result.created ? tr("Pull request opened") : tr("Opened the pull request page"));
     } else if (action === "push") {
