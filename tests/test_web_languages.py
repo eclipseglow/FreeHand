@@ -63,6 +63,21 @@ def test_switch_languages_without_reloading_or_translating_content(client, chrom
     assert not page.exceptions
 
 
+def test_russian_title_tooltip_path_confirmation_and_undo_scope(client, chrome_page):
+    page = chrome_page
+    start(page, client, wb.create(client))
+    page.eval("freehandLanguage('ru')")
+    page.wait_for("document.documentElement.lang === 'ru'")
+    assert page.eval("$('title').title") == "Переименовать (Enter или F2)"
+    assert page.eval("freehandI18n.translate('Undo these')") == "Отменить все изменения"
+    page.eval("navigator.clipboard.writeText = async () => {}; copy('folder', 'path copied')")
+    page.wait_for("!!document.querySelector('.toast-message')")
+    assert page.eval("document.querySelector('.toast-message').textContent") == "Путь скопирован"
+    page.eval("freehandLanguage('en')")
+    page.wait_for("document.documentElement.lang === 'en'")
+    assert page.eval("$('title').title") == "Rename (Enter or F2)"
+
+
 def test_packs_load_locally_and_keep_placeholders(client, chrome_page):
     page = chrome_page
     start(page, client, wb.create(client))
