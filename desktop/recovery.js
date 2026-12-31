@@ -48,9 +48,21 @@ function forService(changes) {
   }
   return { ...changes, "freehand.draftImages": drafts };
 }
+// One draft at a time, text before attachments: text is small, and the service has a limit for all of them together.
+function parts(changes) {
+  const list = [];
+  for (const [key, value] of Object.entries(changes)) {
+    if (object(value)) for (const [name, entry] of Object.entries(value)) list.push({ [key]: { [name]: entry } });
+    else list.push({ [key]: value });
+  }
+  const attachments = (part) => /^freehand\.draft(Images|Files)$/.test(Object.keys(part)[0]);
+  return [...list.filter(part => !attachments(part)), ...list.filter(attachments)];
+}
 function preserve(file, changes) {
   const backup = path.join(path.dirname(file), `draft-recovery-${Date.now()}.json`);
   fs.writeFileSync(backup, JSON.stringify(changes), { flag: "wx", mode: 0o600 });
   return backup;
 }
-module.exports = { read, save, ack, forService, preserve };
+const SERVICE_MAX = 64_000_000;                       // BODY_MAX in server.py
+const fits = (body) => Buffer.byteLength(JSON.stringify(body)) <= SERVICE_MAX;
+module.exports = { read, save, ack, forService, parts, preserve, fits, SERVICE_MAX };
