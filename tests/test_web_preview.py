@@ -85,6 +85,19 @@ def menu_item(page, label):
     page.eval(f"[...document.querySelectorAll('.pop button')].find(b => b.textContent === {json.dumps(label)}).click()")
 
 
+def test_markdown_images_resolve_from_the_document_folder(preview):
+    page, sid, cwd = preview
+    folder = cwd / "docs%20v1"
+    folder.mkdir()
+    (folder / "chart.png").write_bytes((cwd / "figure.png").read_bytes())
+    (folder / "notes.md").write_text("![Chart](chart.png)\n\n![Parent](../figure.png)")
+    page.eval("previewFile(view.session, 'docs%2520v1/notes.md')")
+    images = "[...document.querySelectorAll('.preview-markdown img.md-img')]"
+    page.wait_for("!!document.querySelector('.preview-markdown')")
+    assert page.eval(f"{images}[0]?.dataset.path") == str(folder.resolve() / "chart.png")
+    page.wait_for(f"{images}.filter(img => img.naturalWidth === 1).length === 2")
+
+
 def test_markdown_preview_resolves_links_relative_to_the_document(preview):
     page, sid, cwd = preview
     docs = cwd / "docs"

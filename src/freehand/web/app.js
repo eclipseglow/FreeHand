@@ -2786,11 +2786,16 @@ function previewFile(sid, path) {
 
 function resolveMarkdownLinks(body, path) {
   // The server URL-decodes the link, but the document's folder is already a filesystem path.
-  const folder = path.slice(0, pathKey(path).lastIndexOf("/") + 1).replaceAll("%", "%25");
+  const folder = path.slice(0, pathKey(path).lastIndexOf("/") + 1);
+  const relative = (href) => !/^(?:[a-z][a-z0-9+.-]*:|[/\\~])/i.test(href);
   for (const button of body.querySelectorAll(".file-link [data-file]")) {
     const href = button.dataset.file;
-    if (/^(?:[a-z][a-z0-9+.-]*:|[/\\~])/i.test(href)) continue;
-    button.dataset.file = joinPath(folder, href);
+    if (relative(href)) button.dataset.file = joinPath(folder.replaceAll("%", "%25"), href);
+  }
+  // The image endpoint takes a filesystem path directly, including any literal % in the folder name.
+  for (const img of body.querySelectorAll("img.md-img[data-path]")) {
+    const src = img.dataset.path;
+    if (relative(src)) img.dataset.path = joinPath(folder, src);
   }
 }
 
