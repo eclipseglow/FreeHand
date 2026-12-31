@@ -3114,7 +3114,15 @@
   });
   if (desktop?.setShortcuts) {
     // One unsupported binding saved by an older version would still block every subsequent menu update.
-    cleanShortcuts(supportedKey);
+    const saved = recall("freehand.keybindings", {});
+    const reserved = ["Mod+Q", "Mod+W", "Mod+R", "Mod+L", "Mod+T", "Mod+C", "Mod+V", "Mod+X", "Mod+Z", "Mod+A"];
+    // Unchanged defaults take priority. Preserve valid swaps and let cleanShortcuts cascade any resets.
+    const used = new Set(Object.entries(defaultKeys).filter(([id]) => !Object.hasOwn(saved, id)).map(([, key]) => key));
+    cleanShortcuts(key => {
+      if (!supportedKey(key) || reserved.includes(key) || used.has(key)) return false;
+      used.add(key);
+      return true;
+    });
   }
   syncKeys();
 })();

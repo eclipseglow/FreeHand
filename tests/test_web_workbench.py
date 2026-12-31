@@ -920,6 +920,20 @@ def test_resetting_unsupported_key_frees_the_restored_defaults(client, chrome_pa
     assert page.eval("new Set(Object.values(menuKeys)).size === Object.keys(menuKeys).length")
 
 
+def test_saved_menu_bindings_preserve_swaps_but_not_duplicates_or_reserved_keys(client, chrome_page):
+    page = chrome_page
+    page.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
+        localStorage.setItem('freehand.keybindings', JSON.stringify({
+          new: 'Mod+K', settings: 'Mod+Q', sidebar: 'Alt+9', tasks: 'Alt+9', files: 'Alt+2', git: 'Alt+1'
+        }));
+        window.freehandDesktop = {platform: 'win32', setShortcuts: async keys => { window.menuKeys = keys; }};
+    """})
+    start(page, client, create(client))
+    assert page.eval("recall('freehand.keybindings', {})") == {'sidebar': 'Alt+9', 'files': 'Alt+2', 'git': 'Alt+1'}
+    assert page.eval("[menuKeys.new, menuKeys.settings, menuKeys.tasks]") == ['Mod+N', 'Mod+,', 'Alt+4']
+    assert page.eval("new Set(Object.values(menuKeys)).size === Object.keys(menuKeys).length")
+
+
 def test_unsupported_shortcut_does_not_block_the_next_menu_update(client, chrome_page):
     page = chrome_page
     page.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
