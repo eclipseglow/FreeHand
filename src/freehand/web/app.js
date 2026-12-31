@@ -2996,6 +2996,7 @@ function hitLine(line, q, before = 24) {
 
 function commandPalette() {
   closeMenus();
+  const listeners = new AbortController();
   let timer, request;
   const cancel = () => { clearTimeout(timer); request?.abort(); };
   openDialog((box, done) => {
@@ -3027,8 +3028,8 @@ function commandPalette() {
         redraw = false; pendingFound = null;
       });
     };
-    box.addEventListener("pointerup", release);
-    box.addEventListener("pointercancel", release);
+    box.addEventListener("pointerup", release, { signal: listeners.signal });
+    box.addEventListener("pointercancel", release, { signal: listeners.signal });
     const run = (item) => { done(null); item.run(); };
     const mark = () => {
       results.querySelectorAll('[role="option"]').forEach((row, i) => {
@@ -3123,7 +3124,10 @@ function commandPalette() {
     box.append(search, results, status);
     draw();
     setTimeout(() => search.focus());
-  }, "palette").finally(cancel);
+  }, "palette").finally(() => {
+    listeners.abort();
+    cancel();
+  });
 }
 
 function initPanelResize() {

@@ -342,6 +342,23 @@ def test_slow_attachment_survives_switch_away_and_back_before_completion(page):
     assert not page.eval("$('send').disabled")
 
 
+def test_palette_releases_pointer_listeners_when_closed(page):
+    def counts():
+        result = page.call("Runtime.evaluate", {
+            "expression": "['pointerup', 'pointercancel'].map(k => getEventListeners(dialog)[k]?.length || 0)",
+            "includeCommandLineAPI": True, "returnByValue": True,
+        })
+        return result["result"]["value"]
+
+    before = counts()
+    for _ in range(3):
+        page.eval("commandPalette()")
+        page.wait_for("dialog.open && dialog.classList.contains('palette')")
+        page.eval("dialog.close()")
+        page.wait_for("dialogResolve === null")
+        assert counts() == before
+
+
 def test_palette_keyboard_groups_search_race_and_no_model_command(page):
     page.eval("view.overview.projects = [{name:'Garden',path:'/garden',sessions:[{id:'one',title:'Plant trees'}]}]; "
               "window.realApi=api; window.queries=[]; api=(url,body,signal) => url.startsWith('/api/search') "
