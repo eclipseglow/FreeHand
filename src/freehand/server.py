@@ -513,7 +513,8 @@ class Hub:
                 if "/" in sid or sid in (".", "..") or not (d / "session.json").is_file():
                     raise ApiError(404, "No such session.")
                 c = Controller(d, Path(session.info(d).get("cwd") or self.cwd), user_input=True)
-                c.seq = self._seq_floor
+                # Returned events keep their original sequence across a service restart.
+                c.seq = max(self._seq_floor, c.seq)
                 self.controllers[sid] = c
             self.controllers.move_to_end(sid)
             c = self.controllers[sid]

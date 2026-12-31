@@ -332,10 +332,11 @@ class Controller:
         self.retry: dict[str, Any] | None = None
         self.doing: dict[str, Any] | None = None          # what a working turn is at now, for Activity to show
         self.transport_notice: dict[str, Any] | None = None
-        self.seq = 0
         self.buffer: deque[dict[str, Any]] = deque(maxlen=500)   # recent events for SSE Last-Event-ID replay
         # A tab can leave before a follow-up is returned. Keep it until the draft save succeeds.
-        self.pending_returns: dict[str, dict[str, Any]] = {}
+        self._returns = self.dir / ".state" / "returns"
+        self.pending_returns = self._read_returns()
+        self.seq = max((event["seq"] for event in self.pending_returns.values()), default=0)
         self.titling = False
         self.asked_at = 0.0                               # when the person last sent a message that started a turn
         self._said, self._said_at = "", -1                # the reply being streamed, and the items before it
@@ -359,6 +360,26 @@ class Controller:
         threading.Thread(target=self.watch, name="freehand-watch", daemon=True).start()
 
     # ---- what listeners get --------------------------------------------------------------------------------------- #
+    def _read_returns(self) -> dict[str, dict[str, Any]]:
+        pending = []
+        for path in self._returns.glob("*.json"):
+            try:
+                event = json.loads(osutil.read_text(path))
+            except (OSError, ValueError):
+                continue
+            if (isinstance(event, dict) and event.get("return_id") == path.stem and event.get("type") == "returned"
+                    and isinstance(event.get("seq"), int) and isinstance(event.get("texts"), list)
+                    and isinstance(event.get("images"), list)):
+                pending.append(event)
+        pending.sort(key=lambda event: event["seq"])
+        return {event["return_id"]: event for event in pending}
+
+    def acknowledge_return(self, return_id: str) -> None:
+        with self.lock:
+            if return_id in self.pending_returns:
+                (self._returns / f"{return_id}.json").unlink(missing_ok=True)
+                del self.pending_returns[return_id]
+
     def emit(self, event: dict[str, Any]) -> None:
         if event.get("type") == "turn_end":
             self.suggestion_turn = uuid.uuid4().hex if event.get("status") in ("replied", "done") else None
@@ -401,6 +422,13 @@ class Controller:
                     "return_id": return_id,
                     "seq": self.seq,
                 }
+            if kind in ("returned", "turn_end") and event.get("return_id") in self.pending_returns:
+                # Activity can stop a chat that no tab will open again before the service exits.
+                key = event["return_id"]
+                try:
+                    session._atomic_write_json(self._returns / f"{key}.json", self.pending_returns[key])
+                except OSError:
+                    pass  # Still deliver the in-memory copy to any connected tab.
             self.buffer.append(event)
             listeners = list(self.listeners)
         for listener in listeners:
