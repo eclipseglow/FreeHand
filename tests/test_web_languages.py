@@ -65,17 +65,30 @@ def test_switch_languages_without_reloading_or_translating_content(client, chrom
 
 def test_russian_title_tooltip_path_confirmation_and_undo_scope(client, chrome_page):
     page = chrome_page
+    (client.hub.cwd / "reports").mkdir()
     start(page, client, wb.create(client))
     page.eval("freehandLanguage('ru')")
     page.wait_for("document.documentElement.lang === 'ru'")
     assert page.eval("$('title').title") == "Переименовать (Enter или F2)"
-    assert page.eval("freehandI18n.translate('Undo these')") == "Отменить все изменения"
-    page.eval("navigator.clipboard.writeText = async () => {}; copy('folder', 'path copied')")
+    page.eval("""navigator.clipboard.writeText = async text => { window.copiedPath = text; };
+        freehandWorkbench.open('files')""")
+    page.wait_for("!!document.querySelector('.file-row .folder')")
+    page.eval("document.querySelector('.file-row .folder').dispatchEvent(new MouseEvent('contextmenu'))")
+    copy_path = "[...document.querySelectorAll('.pop button')].find(b => b.textContent === 'Копировать путь')"
+    page.wait_for(f"!!{copy_path}")
+    page.eval(f"{copy_path}.click()")
     page.wait_for("!!document.querySelector('.toast-message')")
+    assert page.eval("window.copiedPath").endswith("reports")
     assert page.eval("document.querySelector('.toast-message').textContent") == "Путь скопирован"
+
+    page.eval("""showChanges(null, null, false, {label: 'Edit', patch: '',
+        files: ['one', 'two'].map(path => ({path, status: 'M', added: 1, deleted: 0}))})""")
+    page.wait_for("document.querySelectorAll('.d-list button').length === 2")
+    page.wait_for("document.querySelector('.undo-these')?.textContent === 'Отменить все изменения'")
     page.eval("freehandLanguage('en')")
     page.wait_for("document.documentElement.lang === 'en'")
     assert page.eval("$('title').title") == "Rename (Enter or F2)"
+    assert page.eval("document.querySelector('.undo-these').textContent") == "Undo these"
 
 
 def test_packs_load_locally_and_keep_placeholders(client, chrome_page):
