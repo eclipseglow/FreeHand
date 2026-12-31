@@ -6692,7 +6692,15 @@ function panelEmpty(glyph, title, detail, ...actions) {
 function closeDrawer() {
   const returnFocus = $("drawer").contains(document.activeElement);
   const reading = readingPosition();
-  if (view.drawer === "files") savePreviewScroll();
+  if (view.drawer === "files") {
+    savePreviewScroll();
+    // Hidden frames still run scripts. Reattach HTML on reopen, but leave the PDF viewer at its current page.
+    for (const tab of fileTabs) {
+      if (!tab.panel?.classList.contains("html-document")) continue;
+      tab.panel.remove();
+      tab.panel = null;
+    }
+  }
   drawerRequest++;
   view.drawer = null;
   view.drawerCommit = null;

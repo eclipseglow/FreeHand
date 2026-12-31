@@ -129,6 +129,23 @@ def test_preview_default_and_context_actions(preview, launches):
     assert not page.exceptions
 
 
+def test_closing_the_drawer_unloads_html_but_keeps_the_tab_and_pdf(preview):
+    page, sid, cwd = preview
+    (cwd / "sample.html").write_text("<p>Preview</p>")
+    page.eval("previewFile(view.session, 'sample.html')")
+    page.wait_for("!!document.querySelector('.preview-html')")
+    page.eval("window.frameBeforeClose = document.querySelector('.preview-html'); "
+              "previewFile(view.session, 'report.pdf')")
+    page.wait_for("!!document.querySelector('.preview-pdf')")
+    page.eval("window.pdfBeforeClose = document.querySelector('.preview-pdf'); closeDrawer()")
+    assert page.eval("!frameBeforeClose.isConnected && pdfBeforeClose.isConnected")
+    page.eval("previewFile(view.session, 'report.pdf')")
+    assert page.eval("!document.querySelector('.preview-html')")
+    page.eval("previewFile(view.session, 'sample.html')")
+    page.wait_for("!!document.querySelector('.preview-html')?.contentWindow")
+    assert page.eval("document.querySelectorAll('.file-tabs [role=tab]').length") == 2
+
+
 def test_tabs_keep_pdf_mounted_scroll_refresh_and_keyboard(preview, launches):
     page, sid, cwd = preview
     open_pdf(page)
