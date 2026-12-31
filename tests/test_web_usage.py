@@ -28,6 +28,28 @@ FAKE_USAGE = """(() => {
 })()"""
 
 
+def test_weekly_usage_covers_seven_calendar_dates_and_compares_the_previous_seven(client, chrome_page):
+    page = chrome_page
+    start(page, client, wb.create(client))
+    page.eval("""(() => {
+      const items = Array.from({length: 15}, (_, ago) => {
+        const day = new Date();
+        day.setDate(day.getDate() - ago);
+        day.setHours(0, 0, 0, 0);
+        return {id: String(ago), updated: day / 1000, model: 'm', cost_known: true, input: 1, output: 1,
+                cost: ago < 7 ? 1 : ago < 14 ? 2 : 100};
+      });
+      const real = window.fetch;
+      window.fetch = (url, opts) => String(url).startsWith('/api/workbench/usage')
+        ? Promise.resolve(new Response(JSON.stringify({items}))) : real(url, opts);
+      void openSettings('usage');
+    })()""")
+    page.wait_for("!!document.querySelector('.usage-ring .middle b')")
+    total = page.eval("document.querySelector('.usage-ring .middle b').textContent")
+    assert total.replace(',', '.') == '$7.00'
+    assert page.eval("document.querySelector('.usage-result .change').textContent.includes('50%')")
+
+
 def test_usage_page_leads_with_the_total_and_shows_each_models_share(client, chrome_page):
     sid = wb.create(client)
     start(chrome_page, client, sid)
