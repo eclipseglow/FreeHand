@@ -878,17 +878,25 @@ class Workbench:
                 require(operation == "commit-all" or data.get("confirm") is True, "Confirm the push.")
                 message = data.get("message")
                 commit_for_pr = operation == "create-pr" and isinstance(message, str) and bool(message.strip())
+                branch = data.get("branch")
                 if operation == "commit-push" or commit_for_pr:
                     # Check before staging as well as at push time. Two local branches can share a target.
-                    gitflow.checked_push_plan(root, None, data.get("expect"), data.get("branch"))
+                    branch, *_ = gitflow.checked_push_plan(root, None, data.get("expect"), branch)
+                elif operation == "create-pr" and branch is not None:
+                    gitflow.check_branch(branch, git(root, "branch", "--show-current").strip())
                 if operation in ("commit-all", "commit-push") or commit_for_pr:
                     out = gitflow.commit_all(root, message)
-                if operation in ("commit-push", "push-auto"):
-                    out += gitflow.push(root, expect=data.get("expect"))
-                if operation == "create-pr":
-                    return {**gitflow.create_pr(root, str(data.get("title") or ""), str(data.get("body") or ""),
-                                                expect=data.get("expect")),
-                            "commit": out}
+                try:
+                    if operation in ("commit-push", "push-auto"):
+                        out += gitflow.push(root, expect=data.get("expect"), expected_branch=branch)
+                    if operation == "create-pr":
+                        result = gitflow.create_pr(root, str(data.get("title") or ""), str(data.get("body") or ""),
+                                                   expect=data.get("expect"), expected_branch=branch)
+                        return {**result, "commit": out}
+                except WorkbenchError as exc:
+                    if out and exc.status == 409:
+                        raise WorkbenchError(f"The local commit was created. {exc}", 409, code=exc.code) from None
+                    raise
                 if operation == "merge-back":
                     return gitflow.merge_back(root)
                 return {"output": out}
