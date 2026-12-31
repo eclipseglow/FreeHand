@@ -587,6 +587,57 @@ def test_rejected_effort_edit_keeps_the_queued_image_and_draft(page, queued_sess
     assert page.eval("document.querySelector('#outbox .queue-effort').textContent") == "Medium"
     assert page.eval("input.value === 'new draft' && !!document.querySelector('#outbox img')")
     assert queued_session.waiting[0]["reasoning_effort"] == "medium"
+def test_outbox_previews_the_next_delivery_and_preserves_expanded_rows(page, queued_session):
+    controller = queued_session
+    for text, mode in [("later", "queue"), ("next", "steer"), ("last", "queue")]:
+        controller.send(text, mode=mode)
+    page.wait_for("view.waiting.length === 3")
+    visible = "[...$('outbox').children].filter(n => n.checkVisibility()).map(n => n.dataset.text)"
+    toggle = "document.querySelector('#outbox .queue-more')"
+    assert page.eval(visible) == ["next"]
+    assert page.eval(f"{toggle}.innerText") == "2 more"
+    assert page.eval(f"{toggle}.getAttribute('aria-expanded')") == "false"
+    page.set_viewport(320, 680)
+    assert page.eval("$('outbox').scrollWidth <= $('outbox').clientWidth")
+    page.eval(f"{toggle}.focus()")
+    ui.key(page, "Enter")
+    assert page.eval(visible) == ["next", "later", "last"]
+    assert page.eval(f"{toggle}.getAttribute('aria-expanded')") == "true"
+    ui.click(page, "#outbox .queued:nth-child(2) summary")
+    page.eval("setState({...view.state})")
+    assert page.eval("document.activeElement === $('outbox').children[1].querySelector('summary')")
+    assert page.eval("$('outbox').children[1].querySelector('details').open")
+    ui.click(page, "#outbox .queue-more")
+    assert page.eval(visible) == ["next"]
+    controller.agent.take_pending()
+    controller.observe("delivered", {"text": "next"})
+    page.wait_for("view.waiting.length === 2")
+    assert page.eval(visible) == ["later"]
+    assert page.eval(f"{toggle}.innerText") == "1 more"
+    ui.click(page, "#outbox .queue-more")
+    ui.click(page, "#outbox .queued:last-child .link")
+    page.wait_for("view.waiting.length === 1 && input.value === 'last'")
+    assert page.eval(visible) == ["later"]
+    assert not page.eval(f"Boolean({toggle})")
+    controller.send("another", mode="queue")
+    page.wait_for("view.waiting.length === 2")
+    assert page.eval(visible) == ["later"]
+
+
+def test_outbox_translates_controls_but_not_queued_text(page, queued_session):
+    queued_session.send("Show less", mode="queue")
+    queued_session.send("Up next", mode="queue")
+    page.wait_for("view.waiting.length === 2")
+    page.eval("freehandLanguage('ru')")
+    assert page.eval("document.querySelector('#outbox .queue-more').innerText") == "Ещё 1"
+    assert page.eval("document.querySelector('#outbox .queue-preview').innerText") == "Show less"
+    page.eval("freehandLanguage('zh')")
+    assert page.eval("document.querySelector('#outbox .queue-more').innerText") == "还有 1 条"
+    assert page.eval("document.querySelector('#outbox .queue-preview').innerText") == "Show less"
+    ui.click(page, "#outbox .queue-more")
+    page.wait_for("document.querySelector('#outbox .queue-more').innerText === '收起'")
+    ui.click(page, "#outbox .queued:last-child summary")
+    assert page.eval("document.querySelector('#outbox .queued:last-child .queue-body').innerText") == "Up next"
 
 
 def test_pending_message_stays_below_streaming_work_and_expands_full_text(page, queued_session):
@@ -604,9 +655,10 @@ def test_pending_message_stays_below_streaming_work_and_expands_full_text(page, 
     assert page.eval("!originalWaiting.querySelector('details').open")
     assert page.eval("getComputedStyle($('outbox')).borderTopWidth") == "0px"
     assert page.eval("getComputedStyle($('outbox')).backgroundColor") == "rgba(0, 0, 0, 0)"
-    assert page.eval("!originalWaiting.querySelector('.queue-label')")
+    assert page.eval("originalWaiting.querySelector('.queue-lead').innerText") == "Up next"
+    assert page.eval("originalWaiting.querySelector('.link').getAttribute('aria-label')") == "Take back"
     assert page.eval("originalWaiting.querySelector('.queue-preview').checkVisibility()")
-    # The larger chevron once set the row's baseline, pushing "take back" below the preview text.
+    # Keep the preview and take-back arrow centered on the same line.
     middles = page.eval("[originalWaiting.querySelector('.queue-preview'), originalWaiting.querySelector('.link'),"
                         " originalWaiting.querySelector('summary')]"
                         ".map(n => { const r = n.getBoundingClientRect(); return r.top + r.height / 2; })")
@@ -628,6 +680,66 @@ def test_pending_message_stays_below_streaming_work_and_expands_full_text(page, 
     assert page.eval("!originalWaiting.querySelector('details').open")
     assert page.eval("originalWaiting.querySelector('.queue-preview').checkVisibility()")
     assert page.eval("!originalWaiting.querySelector('.queue-body').checkVisibility()")
+
+
+@pytest.mark.parametrize("remote, local", [("edited", None), ("", None), ("edited", "typing here")])
+def test_reopening_a_chat_picks_up_another_tabs_draft_without_replacing_input(page, remote, local):
+    first, second = timeline.long_session(1), timeline.long_session(2)
+    page.eval(f"openSession('{first}').then(() => true)")
+    assert page.eval("setInput('initial'); grow(); saveDrafts(); freehandStorage.flush()")
+    page.call("Runtime.evaluate", {"expression": f"window.other = open('/#{first}'); void 0", "userGesture": True})
+    page.wait_for("other.document.querySelector('#input')?.value === 'initial'")
+    if local:
+        page.eval(f"setInput({json.dumps(local)}); grow(); clearTimeout(draftTimer)")
+    assert page.eval(f"other.setInput({json.dumps(remote)}); other.grow(); other.saveDrafts(); "
+                     "other.freehandStorage.flush()")
+    page.wait_for(f"(JSON.parse(localStorage.getItem('freehand.drafts'))['{first}'] || '') === {json.dumps(remote)}")
+    assert page.eval("input.value") == (local or "initial")
+    page.eval("other.close()")
+    page.eval(f"openSession('{second}').then(() => true)")
+    page.eval(f"openSession('{first}').then(() => true)")
+    assert page.eval("input.value") == (local or remote)
+    assert page.eval("saveDrafts(); freehandStorage.flush()")
+    assert json.loads(workbench_state.read()["freehand.drafts"]).get(first, "") == (local or remote)
+
+
+@pytest.mark.parametrize("change", ["replace", "remove", "attachments-only"])
+def test_reopening_a_chat_picks_up_the_other_tabs_files_and_images_with_its_text(page, change):
+    first, second = timeline.long_session(1), timeline.long_session(2)
+    page.eval(f"openSession('{first}').then(() => true)")
+
+    def attach_pair(tab, name):
+        page.eval(f"document.createElement('canvas').toBlob(blob => {tab}.attach(["
+                  f"new File(['{name} contents'], '{name}.txt', {{type:'text/plain'}}), "
+                  f"new File([blob], '{name}.png', {{type:'image/png'}})]))")
+        page.wait_for(f"{tab}.document.querySelector('#thumbs .file')?.textContent.includes('{name}.txt') && "
+                      f"{tab}.document.querySelector('#thumbs img')?.alt === '{name}.png'")
+
+    def composer():
+        return page.eval("[input.value, view.files.map(f => [f.name, f.text]), view.images.map(i => i.name)]")
+
+    page.eval("setInput('old'); grow()")
+    attach_pair("window", "old")
+    assert page.eval("saveDrafts(); freehandStorage.flush()")
+    page.call("Runtime.evaluate", {"expression": f"window.other = open('/#{first}'); void 0", "userGesture": True})
+    page.wait_for("other.document.querySelector('#input')?.value === 'old' && "
+                  "other.document.querySelector('#thumbs img')?.alt === 'old.png'")
+    page.eval("other.document.querySelector('#thumbs .file button').click(); "
+              "other.document.querySelector('#thumbs .image-remove').click()")
+    if change != "attachments-only":
+        page.eval("other.setInput('new'); other.grow()")
+    if change != "remove":
+        attach_pair("other", "new")
+    assert page.eval("other.saveDrafts(); other.freehandStorage.flush()")
+    for key, name in [("draftFiles", "new.txt"), ("draftImages", "new.png")]:
+        expected = "undefined" if change == "remove" else json.dumps(name)
+        page.wait_for(f"JSON.parse(localStorage.getItem('freehand.{key}'))['{first}']?.[0]?.name === {expected}")
+    assert composer() == ["old", [["old.txt", "old contents"]], ["old.png"]]
+    page.eval("other.close()")
+    page.eval(f"openSession('{second}').then(() => true)")
+    page.eval(f"openSession('{first}').then(() => true)")
+    text = "old" if change == "attachments-only" else "new"
+    assert composer() == ([text, [], []] if change == "remove" else [text, [["new.txt", "new contents"]], ["new.png"]])
 
 
 def test_switching_conversations_and_reloading_restores_authoritative_queue(page, queued_session):
@@ -904,6 +1016,52 @@ def test_withdrawal_during_navigation_restores_the_original_conversation_draft(p
         assert not controller.deferred
     finally:
         page.eval("api=originalWithdrawalApi")
+
+
+@pytest.mark.parametrize("literal, switch", [(" /new", False), (" /model", False), (" /new", True)])
+@pytest.mark.parametrize("recall", [False, True], ids=["direct", "history"])
+def test_failed_literal_slash_message_retries_as_text(page, literal, switch, recall):
+    # Session messages come before browser history, where the failed attempt is stored.
+    first = timeline.long_session(0 if recall else 1)
+    other = timeline.long_session(2) if switch else None
+    page.eval(f"openSession('{first}').then(() => true)")
+    page.eval("window.originalApi = api; window.requests = []; api = async (path, body) => { "
+              "if (!path.endsWith('/message')) return originalApi(path, body); requests.push(body.text); "
+              "if (requests.length === 1) await new Promise((ok, fail) => window.rejectSend = fail); "
+              "return {result:'sent'}; }")
+    page.eval(f"setInput({json.dumps(literal)}); grow(); input.focus()")
+    ui.key(page, "Enter")
+    page.wait_for("Boolean(window.rejectSend)")
+    if switch:
+        page.eval(f"openSession('{other}').then(() => true)")
+    page.eval("rejectSend(Error('Not sent'))")
+    page.wait_for("!view.sending")
+    if switch:
+        assert page.eval("input.value") == ""
+        page.eval(f"openSession('{first}').then(() => true)")
+    assert page.eval("input.value") == literal
+    page.eval("input.focus()")
+    if recall:
+        page.eval("input.setSelectionRange(0, 0)")
+        ui.key(page, "ArrowUp")
+        assert page.eval("backlog.at") == 0
+        assert page.eval("input.value") == literal
+    ui.key(page, "Enter")
+    page.wait_for("requests.length === 2")
+    assert page.eval("requests") == [literal.strip()] * 2
+    assert page.eval("view.session") == first
+
+
+def test_a_message_sent_with_outer_spaces_appears_once_in_the_input_history(page):
+    page.eval(f"openSession('{timeline.long_session(1)}').then(() => true)")
+    page.eval("window.originalApi = api; api = async (path, body) => path.endsWith('/message') "
+              "? {result: 'sent'} : originalApi(path, body)")
+    page.eval("setInput(' hello '); grow(); input.focus()")
+    ui.key(page, "Enter")
+    page.wait_for("!view.sending && input.value === ''")
+    page.eval("view.sent.push('hello')")                # as the service echoes it
+    assert page.eval("(() => { const browse = {list: []}; appendSent(browse, view.sent); "
+                     "return browse.list.filter(t => t.trim() === 'hello'); })()") == ["hello"]
 
 
 @pytest.mark.parametrize("switch", [False, True], ids=["same-chat", "other-chat"])
