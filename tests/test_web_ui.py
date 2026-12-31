@@ -351,12 +351,30 @@ def test_palette_releases_pointer_listeners_when_closed(page):
         return result["result"]["value"]
 
     before = counts()
-    for _ in range(3):
+    for close in ("dialog.close()", "void openDialog(() => {}); dialog.close()", "dialog.close()"):
         page.eval("commandPalette()")
         page.wait_for("dialog.open && dialog.classList.contains('palette')")
-        page.eval("dialog.close()")
+        page.eval(close)
         page.wait_for("dialogResolve === null")
         assert counts() == before
+
+
+@pytest.mark.parametrize("release", ["pointerup", "pointercancel"])
+def test_palette_defers_search_results_until_pointer_release_after_typing(page, release):
+    # Typing cancels the last search, not the listeners for the still-open palette.
+    page.eval("""window.realApi = api;
+        api = (url, ...args) => url.startsWith('/api/search')
+            ? new Promise(resolve => { window.finishSearch = resolve; }) : realApi(url, ...args);
+        commandPalette()""")
+    page.wait_for("document.activeElement.matches('.palette-search')")
+    page.eval("document.activeElement.value = 'new'; document.activeElement.dispatchEvent(new Event('input'))")
+    page.wait_for("!!window.finishSearch && !!document.querySelector('.palette-option')")
+    page.eval("""window.pressed = document.querySelector('.palette-option');
+        pressed.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
+        finishSearch({hits: [{id: 'one', title: 'New result', line: 'new match'}], projects: []})""")
+    assert page.eval("pressed.isConnected && !document.querySelector('.palette-option.hit')")
+    page.eval(f"pressed.dispatchEvent(new PointerEvent('{release}', {{bubbles: true}}))")
+    page.wait_for("document.querySelector('.palette-option.hit .name')?.textContent === 'New result'")
 
 
 def test_palette_keyboard_groups_search_race_and_no_model_command(page):
