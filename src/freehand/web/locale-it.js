@@ -1376,6 +1376,8 @@ export default {
     "La conversazione inizia in una nuova cartella sul branch $1, a partire da $2",
   "The conversation will go back to before this message.":
     "La conversazione tornerà allo stato precedente a questo messaggio.",
+  "The current branch changed. Review the branch and try again.":
+    "Il branch corrente è cambiato. Controlla il branch e riprova.",
   "The diff is long; only its beginning is shown.": "Il diff è lungo. Viene mostrata solo la parte iniziale.",
   "The editor that Open in editor uses": "L’editor usato da «Apri nell’editor»",
   "The file checkpoint is still being saved. Only the conversation will be undone.":

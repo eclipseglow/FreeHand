@@ -1230,6 +1230,7 @@ export default {
     "$1 から新しいブランチを作成し、会話専用のフォルダーを用意します。現在のチェックアウトに影響を与えずに、他の会話と並行して作業できます。ブランチ名を入力してください：",
   "The conversation starts in a new folder on branch $1, from $2": "$2 を起点とするブランチ $1 の新しいフォルダーで会話を開始します",
   "The conversation will go back to before this message.": "会話はこのメッセージの直前の状態に戻ります。",
+  "The current branch changed. Review the branch and try again.": "現在のブランチが変わりました。ブランチを確認して、もう一度お試しください。",
   "The diff is long; only its beginning is shown.": "差分が長いため、冒頭のみ表示しています。",
   "The editor that Open in editor uses": "「エディターで開く」で使用するエディター",
   "The file checkpoint is still being saved. Only the conversation will be undone.": "ファイルのチェックポイントを保存中です。会話のみが元に戻ります。",

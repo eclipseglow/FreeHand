@@ -1359,6 +1359,8 @@ export default {
     "Rozmowa rozpocznie się w nowym folderze na gałęzi $1 utworzonej na podstawie $2",
   "The conversation will go back to before this message.":
     "Rozmowa zostanie przywrócona do stanu sprzed tej wiadomości.",
+  "The current branch changed. Review the branch and try again.":
+    "Bieżąca gałąź się zmieniła. Sprawdź gałąź i spróbuj ponownie.",
   "The diff is long; only its beginning is shown.": "Porównanie jest długie. Wyświetlono tylko jego początek.",
   "The editor that Open in editor uses": "Edytor używany przez polecenie „Otwórz w edytorze”",
   "The file checkpoint is still being saved. Only the conversation will be undone.":

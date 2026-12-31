@@ -1178,6 +1178,7 @@
       + "without touching your checkout. Name the branch:"]: "会话将获得独立目录，基于 $1 新建分支，可与其他会话并行而不影响当前检出。分支名：",
     "The conversation starts in a new folder on branch $1, from $2": "会话将在新目录中开始，分支 $1，基于 $2",
     "The conversation will go back to before this message.": "对话将回退到这条消息发送之前。",
+    "The current branch changed. Review the branch and try again.": "当前分支已改变。请检查分支后重试。",
     "The diff is long; only its beginning is shown.": "差异较长，仅显示开头部分。",
     "The editor that Open in editor uses": "“在编辑器中打开”使用的编辑器",
     "The file checkpoint is still being saved. Only the conversation will be undone.": "文件检查点仍在保存中，本次仅回退对话。",

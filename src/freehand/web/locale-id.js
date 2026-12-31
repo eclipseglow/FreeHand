@@ -1348,6 +1348,8 @@ export default {
   "The conversation starts in a new folder on branch $1, from $2":
     "Percakapan dimulai di folder baru pada branch $1 yang dibuat dari $2",
   "The conversation will go back to before this message.": "Percakapan akan dikembalikan ke keadaan sebelum pesan ini.",
+  "The current branch changed. Review the branch and try again.":
+    "Branch saat ini telah berubah. Periksa branch, lalu coba lagi.",
   "The diff is long; only its beginning is shown.": "Diff terlalu panjang. Hanya bagian awalnya yang ditampilkan.",
   "The editor that Open in editor uses": "Editor yang digunakan oleh opsi Buka di editor",
   "The file checkpoint is still being saved. Only the conversation will be undone.":

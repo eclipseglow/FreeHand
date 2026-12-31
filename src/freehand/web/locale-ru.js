@@ -1354,6 +1354,8 @@ export default {
   "The conversation starts in a new folder on branch $1, from $2":
     "Беседа начнётся в новой папке в ветке $1 на основе $2",
   "The conversation will go back to before this message.": "Беседа вернётся к состоянию до этого сообщения.",
+  "The current branch changed. Review the branch and try again.":
+    "Текущая ветка изменилась. Проверьте ветку и повторите попытку.",
   "The diff is long; only its beginning is shown.": "Результат сравнения слишком длинный. Показано только его начало.",
   "The editor that Open in editor uses": "Редактор для команды «Открыть в редакторе»",
   "The file checkpoint is still being saved. Only the conversation will be undone.":

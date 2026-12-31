@@ -1347,6 +1347,8 @@ export default {
   "The conversation starts in a new folder on branch $1, from $2":
     "Sohbet, $2 temel alınarak oluşturulan $1 dalında, yeni bir klasörde başlar",
   "The conversation will go back to before this message.": "Sohbet bu mesajdan önceki haline dönecek.",
+  "The current branch changed. Review the branch and try again.":
+    "Geçerli branch değişti. Branch'i kontrol edip yeniden deneyin.",
   "The diff is long; only its beginning is shown.": "Fark çıktısı uzun olduğu için yalnızca başlangıcı gösteriliyor.",
   "The editor that Open in editor uses": "“Düzenleyicide aç” komutunun kullandığı düzenleyici",
   "The file checkpoint is still being saved. Only the conversation will be undone.":

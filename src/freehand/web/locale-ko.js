@@ -1230,6 +1230,7 @@ export default {
     "현재 체크아웃한 파일에 영향을 주지 않고 다른 대화와 동시에 작업할 수 있도록 $1에서 새 브랜치를 만들고 이 대화에 전용 폴더를 할당합니다. 브랜치 이름을 입력하세요:",
   "The conversation starts in a new folder on branch $1, from $2": "$2에서 분기한 $1 브랜치의 새 폴더에서 대화를 시작합니다",
   "The conversation will go back to before this message.": "대화가 이 메시지 이전으로 돌아갑니다.",
+  "The current branch changed. Review the branch and try again.": "현재 브랜치가 변경되었습니다. 브랜치를 확인한 후 다시 시도하세요.",
   "The diff is long; only its beginning is shown.": "변경 사항이 길어 앞부분만 표시됩니다.",
   "The editor that Open in editor uses": "‘편집기에서 열기’에 사용할 편집기",
   "The file checkpoint is still being saved. Only the conversation will be undone.":
