@@ -112,10 +112,15 @@ def test_csv_row_numbers_scroll_with_their_data_below_the_fixed_header(preview):
     page.wait_for("!!document.querySelector('.data-table')")
     assert page.eval("""(() => {
       const table = document.querySelector('.data-table');
-      table.closest('.file-preview').scrollTop = 500;
+      const pane = table.closest('.file-preview');
       const top = cell => cell.getBoundingClientRect().top;
       const [number, value] = table.rows[1].cells;
-      return top(number) === top(value) && top(value) < top(table.rows[0].cells[1]);
+      const [corner, header] = table.rows[0].cells;
+      pane.scrollTop = 150;
+      const pinned = top(header), before = top(value);
+      pane.scrollTop = 500;
+      return top(corner) === pinned && top(header) === pinned && top(value) < before
+        && top(number) === top(value) && top(value) < pinned;
     })()""")
 
 
