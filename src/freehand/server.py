@@ -80,6 +80,7 @@ IMAGE_MAX = attachments.OUTPUT_MAX       # prepared attachments and local file p
 FILES_MAX = 20000              # files looked through for an @ mention
 # what the page may change in config.json, and the values each takes (None: back to the default)
 MAX_LISTED = 60                                   # projects in the sidebar, and sessions sent for each, at first
+QUEUED_PICTURE = re.compile(r"[0-9a-f]{32}\.(png|jpg|gif|webp)")
 PICTURE = re.compile(r"\d{4}\.(png|jpg|gif|webp)")    # an image kept with a session (export.store_image)
 # the page's own slash commands: a command file or skill of the same name does not take their place
 PAGE_COMMANDS = ("new", "model", "effort", "diff", "undo", "rewind", "context", "rename", "export", "copy", "mcp",
@@ -1343,7 +1344,8 @@ class Handler(BaseHTTPRequestHandler):
                        "asset_ticket": hub.issue_ticket(f"/api/sessions/{parts[2]}/"),
                        "asset_ticket_expires_in": TICKET_TTL_S})
         elif len(parts) == 5 and parts[:2] == ["api", "sessions"] and parts[3] in ("images", "queued-images"):
-            if not PICTURE.fullmatch(parts[4]):
+            pattern = QUEUED_PICTURE if parts[3] == "queued-images" else PICTURE
+            if not pattern.fullmatch(parts[4]):
                 raise ApiError(404, "No such image.")
             folder = hub.controller(parts[2]).dir
             if parts[3] == "queued-images":

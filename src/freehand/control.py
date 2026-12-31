@@ -755,7 +755,8 @@ class Controller:
                     raise ControlError("This failed request is no longer current.")
             elif self.busy:
                 parts = [image_part(data) for _, data in images or []]
-                attachments = [{"name": name, "picture": export.store_image(self.dir / ".state" / "queue", data).name}
+                queue = self.dir / ".state" / "queue"
+                attachments = [{"name": name, "picture": export.store_image(queue, data, temporary=True).name}
                                for name, data in images or []]
                 self.queued.append(text)
                 entry = {"id": uuid.uuid4().hex, "text": text, "mode": mode, "images": attachments}
@@ -794,13 +795,23 @@ class Controller:
         self.worker.start()
         return "started"
 
+    def discard_queue_images(self, entry: dict[str, Any]) -> None:
+        # Take back reads the images before unqueue. Delivery and Stop have their own copies in memory.
+        for image in entry.get("images", []):
+            try:
+                (self.dir / ".state" / "queue" / "images" / image["picture"]).unlink(missing_ok=True)
+            except OSError:
+                pass  # A busy preview file must not prevent withdrawal.
+
     def forget_waiting(self, text: str, mode: str, latest: bool = False) -> dict[str, Any] | None:
         """Delivery and withdrawal must not consume an identical message queued in the other mode."""
         indices = range(len(self.waiting) - 1, -1, -1) if latest else range(len(self.waiting))
         entry = next((self.waiting.pop(i) for i in indices
                       if self.waiting[i]["text"] == text and self.waiting[i]["mode"] == mode), None)
-        if entry is not None and text in self.queued:
-            self.queued.remove(text)
+        if entry is not None:
+            self.discard_queue_images(entry)
+            if text in self.queued:
+                self.queued.remove(text)
         return entry
 
     def set_queue_effort(self, queue_id: str, effort: str) -> None:
@@ -833,6 +844,7 @@ class Controller:
                     removed = deferred[index] if index < len(deferred) else None
                     if removed:
                         self.waiting.remove(removed)
+                        self.discard_queue_images(removed)
                     self.queued.remove(text)
                     self.questions.reopen(text)             # an answer goes back to its question, not to the input
                     self.emit({"type": "unqueued", "text": text, "queue_id": removed["id"] if removed else None,
@@ -967,6 +979,8 @@ class Controller:
         self.stopping = False
         self.return_waiting()
         self.queued.clear()
+        for entry in self.waiting:
+            self.discard_queue_images(entry)
         self.waiting.clear()
         self.deferred.clear()
         problem = problem or self.apply_pending()
