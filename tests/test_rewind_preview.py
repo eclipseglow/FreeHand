@@ -85,6 +85,32 @@ def test_new_turn_invalidates_a_file_rewind_preview(project):
     assert not a.exists() and not b.exists() and not c.asked()
 
 
+@pytest.mark.parametrize('edited', ['first.txt', 'second.txt'])
+def test_forced_rewind_rechecks_edits_after_the_preview(project, edited):
+    c = conversation(project)
+    at = f'/api/sessions/{c.dir.name}/rewind'
+    a, b = c.cwd / 'first.txt', c.cwd / 'second.txt'
+    commit = message(c, 'Create two files')
+    a.write_text('one')
+    b.write_text('two')
+    finish(c, commit)
+    a.write_text('my first edit')
+    shown = preview(project, c)
+    assert [f['path'] for f in shown['files'] if f['conflict']] == [a.name]
+    # The same conflict can change again, or another file can gain a conflict.
+    (c.cwd / edited).write_text('my newer edit')
+    body = {'n': 0, 'what': 'both', 'revision': shown['revision'], 'force': True}
+    status, data = project.request(at, body)
+    assert status == 409 and data['code'] == 'stale_preview'
+    assert a.exists() and b.exists() and (c.cwd / edited).read_text() == 'my newer edit'
+    assert len(c.asked()) == 1 and c.snaps.has_checkpoint(commit)
+    updated = preview(project, c)
+    other = c.cwd / 'unrelated.txt'
+    other.write_text('unrelated')
+    assert project.request(at, {**body, 'revision': updated['revision']})[0] == 200
+    assert not a.exists() and not b.exists() and other.read_text() == 'unrelated'
+
+
 def test_preview_uses_the_selected_message_not_just_the_latest_turn(project):
     c = conversation(project)
     first = message(c, 'First')

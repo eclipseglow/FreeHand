@@ -100,3 +100,23 @@ def test_old_service_no_changes_is_not_reported_as_a_preview_failure(project, ch
     click(chrome_page, '.rewind-confirm')
     chrome_page.wait_for("!dialog.open && input.value === 'No changes'")
     assert not chrome_page.exceptions
+
+
+def test_forced_rewind_asks_again_when_another_file_changed(project, chrome_page):
+    c = conversation(project)
+    commit = message(c, 'Create both files')
+    a, b = c.cwd / 'a.txt', c.cwd / 'b.txt'
+    a.write_text('one')
+    b.write_text('two')
+    finish(c, commit)
+    a.write_text('my edit')
+    start(chrome_page, project, c.dir.name)
+    open_rewind(chrome_page, 0)
+    assert chrome_page.eval("dialog.querySelector('.rewind-status').textContent.startsWith('1 file ')")
+    b.write_text('my later edit')
+    click(chrome_page, '.rewind-confirm')
+    chrome_page.wait_for("dialog.open && dialog.querySelector('.rewind-status')?.textContent.startsWith('2 files ')")
+    assert a.read_text() == 'my edit' and b.read_text() == 'my later edit'
+    click(chrome_page, '.rewind-confirm')
+    chrome_page.wait_for("!dialog.open && input.value === 'Create both files'")
+    assert not a.exists() and not b.exists() and not chrome_page.exceptions
