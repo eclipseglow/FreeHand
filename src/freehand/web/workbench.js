@@ -299,11 +299,11 @@
   // day it was last used (by month for all time). A shape of the spending, not an invoice.
   const money = (n) => n > 0 && n < 0.01 ? "<$0.01"
     : `$${n.toLocaleString(document.documentElement.lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  function usageBuckets(found, period) {
+  function usageBuckets(found, period, now) {
     const byMonth = period === "year";
     const key = (t) => { const d = new Date(t * 1000);
       return byMonth ? `${d.getFullYear()}-${d.getMonth()}` : d.toDateString(); };
-    const buckets = [], now = new Date();
+    const buckets = [];
     const name = (d) => d.toLocaleDateString(freehandI18n.dateLocale(), byMonth ? { month: "short" }
       : { month: "short", day: "numeric" });
     if (byMonth) {                                  // the whole year, the months still to come drawn empty
@@ -401,8 +401,8 @@
     return box;
   }
 
-  function usageChart(found, period) {
-    const buckets = usageBuckets(found, period), n = buckets.length;
+  function usageChart(found, period, now) {
+    const buckets = usageBuckets(found, period, now), n = buckets.length;
     const top = Math.max(...buckets.map((b) => b.cost), 0.01);
     const chart = el("div", "usage-chart");
     chart.setAttribute("role", "img");
@@ -1238,23 +1238,25 @@
       periods.setAttribute("aria-label", tr("Period"));
       const tokens = (n) => n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M`
         : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n);
-      const since = (p, back = 0) => {
-        const d = new Date();
-        if (p === "year") d.setFullYear(d.getFullYear() - back, 0, 1);
-        else if (p === "month") d.setMonth(d.getMonth() - back, 1);
-        else d.setDate(d.getDate() - 6 - 7 * back);  // today is the seventh date in the chart
+      const periodStart = (now, offset = 0) => {
+        const d = new Date(now);
+        if (period === "year") d.setFullYear(d.getFullYear() + offset, 0, 1);
+        else if (period === "month") d.setMonth(d.getMonth() + offset, 1);
+        else d.setDate(d.getDate() - 6 + 7 * offset);  // today is the seventh date in the chart
         d.setHours(0, 0, 0, 0);
         return d.getTime() / 1000;
       };
       const result = el("div", "usage-result"), draw = () => {
         periods.querySelectorAll("button").forEach((b, i) => b.classList.toggle("on", PERIODS[i][0] === period));
-        const from = since(period);
-        const found = data.items.filter((s) => s.updated >= from && mine(s));
+        // Use the same local date for the total, comparison and bars even if a redraw spans midnight.
+        const now = new Date(), from = periodStart(now);
+        const until = period === "week" ? periodStart(now, 1) : Infinity;
+        const found = data.items.filter((s) => s.updated >= from && s.updated < until && mine(s));
         const cost = found.reduce((n, s) => n + (s.cost || 0), 0);
         // the same stretch of the period before, so "up 30%" compares like with like
         let change = null;
         {
-          const start = since(period, 1), stop = period === "week" ? from : start + (Date.now() / 1000 - from);
+          const start = periodStart(now, -1), stop = period === "week" ? from : start + (now / 1000 - from);
           const earlier = data.items.filter((s) => s.updated >= start && s.updated < stop && mine(s))
             .reduce((n, s) => n + (s.cost || 0), 0);
           if (earlier > 0) change = cost / earlier - 1;
@@ -1280,7 +1282,7 @@
         head.append(total, periods);
         overview.append(head);
         // nothing spent in the period: a sentence that says so, not an empty chart that looks broken
-        overview.append(cost > 0 ? usageChart(found, period)
+        overview.append(cost > 0 ? usageChart(found, period, now)
           : el("div", "usage-empty", onPlan() ? tr("Nothing used on this plan in this period.")
             : tr("Nothing spent in this period.")));
         const figures = el("div", "usage-figures");

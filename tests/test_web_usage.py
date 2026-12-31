@@ -30,24 +30,37 @@ FAKE_USAGE = """(() => {
 
 def test_weekly_usage_covers_seven_calendar_dates_and_compares_the_previous_seven(client, chrome_page):
     page = chrome_page
+    page.call("Emulation.setTimezoneOverride", {"timezoneId": "America/New_York"})
     start(page, client, wb.create(client))
+    page.eval("freehandLanguage('en')")
+    # March 9 has only 23 hours. Both weeks start at local midnight, not a multiple of 24 hours ago.
     page.eval("""(() => {
-      const items = Array.from({length: 15}, (_, ago) => {
-        const day = new Date();
-        day.setDate(day.getDate() - ago);
-        day.setHours(0, 0, 0, 0);
-        return {id: String(ago), updated: day / 1000, model: 'm', cost_known: true, input: 1, output: 1,
-                cost: ago < 7 ? 1 : ago < 14 ? 2 : 100};
-      });
+      const now = new Date(2025, 2, 10, 12).getTime();
+      window.Date = class extends Date {
+        constructor(...args) { super(...(args.length ? args : [now])); }
+        static now() { return now; }
+      };
+      const start = new Date(2025, 1, 25) / 1000, boundary = new Date(2025, 2, 4) / 1000;
+      const rows = [[start - 1, 100], [start, 20], [boundary - 1, 36]];
+      for (let i = 0; i < 7; i++) rows.push([new Date(2025, 2, 4 + i) / 1000, i + 1]);
+      // A clock ahead of this browser can put a session on tomorrow's date, outside the chart.
+      rows.push([new Date(2025, 2, 11) / 1000, 200]);
+      const items = rows.map(([updated, cost], i) => ({id: String(i), updated, cost, model: 'm',
+        cost_known: true, input: 1, output: 1}));
       const real = window.fetch;
       window.fetch = (url, opts) => String(url).startsWith('/api/workbench/usage')
         ? Promise.resolve(new Response(JSON.stringify({items}))) : real(url, opts);
       void openSettings('usage');
     })()""")
-    page.wait_for("!!document.querySelector('.usage-ring .middle b')")
-    total = page.eval("document.querySelector('.usage-ring .middle b').textContent")
-    assert total.replace(',', '.') == '$7.00'
-    assert page.eval("document.querySelector('.usage-result .change').textContent.includes('50%')")
+    page.wait_for("!!document.querySelector('.usage-chart .hits > div')")
+    assert page.eval("document.querySelector('.usage-total b').textContent") == "$28.00"
+    assert page.eval("document.querySelector('.usage-total .change').textContent") == "↓ 50% on the 7 days before"
+    amounts = page.eval("""[...document.querySelectorAll('.usage-chart .hits > div')].map(slot => {
+        slot.dispatchEvent(new MouseEvent('mouseenter'));
+        return document.querySelector('.usage-tip b').textContent;
+    })""")
+    assert amounts == [f"${i}.00" for i in range(1, 8)]
+    assert page.eval("document.querySelector('.usage-tip').textContent").endswith("$28.00 to date")
 
 
 def test_usage_page_leads_with_the_total_and_shows_each_models_share(client, chrome_page):
