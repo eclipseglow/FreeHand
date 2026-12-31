@@ -56,6 +56,10 @@ class SnapshotError(Exception):
     pass
 
 
+class StalePreview(SnapshotError):
+    """The file changes have to be confirmed again."""
+
+
 class SnapshotLimit(SnapshotError):
     pass
 
@@ -962,7 +966,14 @@ class Snapshots(_Store):
             self._save(entries[:-1])
         return last, changes
 
+    @staticmethod
+    def _revision(entries: list[dict[str, Any]]) -> str:
+        return hashlib.sha256(json.dumps(entries, sort_keys=True).encode()).hexdigest()
+
     def preview_restore_to(self, commit: str) -> list[dict[str, Any]]:
+        return self.preview_rewind(commit)[0]
+
+    def preview_rewind(self, commit: str) -> tuple[list[dict[str, Any]], str]:
         """What rewinding to *commit* would do to each file, without doing it: its status and line counts, and
         whether someone else's change in it is "kept" or in "conflict" with the turns' own edits."""
         with self._locked():
@@ -988,15 +999,19 @@ class Snapshots(_Store):
                 elif path in stats:
                     row.update({k: stats[path][k] for k in ("binary", "added", "deleted")})
                 files.append(row)
-            return files
+            return files, self._revision(entries[at:])
 
-    def restore_to(self, commit: str, require_end: bool = False, force: bool = False) -> list[tuple[str, str]]:
+    def restore_to(self, commit: str, require_end: bool = False, force: bool = False,
+                   revision: str | None = None) -> list[tuple[str, str]]:
         """Rewind: take back the edits of the turns from *commit* on, which and the later checkpoints are dropped.
         A change someone else made to the same lines stops it (SnapshotConflict) unless *force*; the files as they
         were are then in `overwritten` for restore_paths()."""
         with self._locked():
             entries = self.entries()
             at = self._checkpoint_index(commit, entries)
+            # Compare under the same lock as the restore. A new turn can add files even with the same start.
+            if revision is not None and revision != self._revision(entries[at:]):
+                raise StalePreview("The file preview changed. Review the updated list before confirming.")
             planned = self.plan(entries[at:])
             if require_end and planned is None:
                 raise SnapshotError("These checkpoints have no recorded turn end. Use Git to restore reviewed files.")

@@ -44,6 +44,7 @@ from typing import Any, Callable, Literal
 from freehand import (__version__, attachments, connections, export, mcp, modelicons, safepath, session, session_search,
                       snapshots, ui, usercommands, workbench)
 from freehand.control import IMAGES_MAX, ControlError, Controller, history
+from freehand.snapshots import StalePreview
 from freehand.html_preview import HTML_FILES, HTMLPreviews
 from freehand.runtime import auth, osutil, providers
 from freehand.runtime.agent import Resume, plan_signs
@@ -1695,7 +1696,11 @@ class Handler(BaseHTTPRequestHandler):
                                        "or stop that conversation first.", code="folder_busy") from None
                 n = int(data.get("n", -1))
                 asked = [e for e in history(c.dir) if e["type"] == "user" and e.get("n") == n]
-                done = c.rewind(n, str(data.get("what")), force=data.get("force") is True)
+                try:
+                    done = c.rewind(n, str(data.get("what")), force=data.get("force") is True,
+                                    revision=data.get("revision"))
+                except StalePreview as exc:
+                    raise ApiError(409, str(exc), code="stale_preview") from None
                 # the message's images, for the input (or to send again): they stay in the session's folder
                 pictures = asked[0].get("pictures", []) if asked and done["conversation"] else []
                 return {**done, "pictures": pictures, "state": c.state(), "history": history(c.dir)}

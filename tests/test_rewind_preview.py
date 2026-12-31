@@ -63,6 +63,28 @@ def test_preview_lists_owned_files_and_counts_without_changing_anything(project)
     assert (c.cwd / 'personal.txt').read_text() == 'my later edit\n'
 
 
+def test_new_turn_invalidates_a_file_rewind_preview(project):
+    c = conversation(project)
+    at = f'/api/sessions/{c.dir.name}/rewind'
+    a, b = c.cwd / 'first.txt', c.cwd / 'second.txt'
+    first = message(c, 'First')
+    a.write_text('one')
+    finish(c, first)
+    shown = preview(project, c)
+    assert [f['path'] for f in shown['files']] == [a.name]
+    second = message(c, 'Second')
+    b.write_text('two')
+    finish(c, second)
+    body = {'n': 0, 'what': 'both', 'revision': shown.get('revision'), 'force': True}
+    status, data = project.request(at, body)
+    assert status == 409 and 'preview' in data['error']
+    assert a.read_text() == 'one' and b.read_text() == 'two' and len(c.asked()) == 2
+    updated = preview(project, c)
+    assert {f['path'] for f in updated['files']} == {a.name, b.name}
+    assert project.request(at, {**body, 'revision': updated['revision']})[0] == 200
+    assert not a.exists() and not b.exists() and not c.asked()
+
+
 def test_preview_uses_the_selected_message_not_just_the_latest_turn(project):
     c = conversation(project)
     first = message(c, 'First')

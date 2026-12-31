@@ -6948,7 +6948,7 @@ async function rewindPreview(id, n) {
     partial: later.some(event => event.type === "changes" && event.files?.length >= 200) };
 }
 
-function confirmRewind(id, n) {
+function confirmRewind(id, n, refresh = false) {
   return openDialog((box, done) => {
     const form = el("form"), header = el("div", "rewind-header");
     const title = el("h2", "", "Confirm undo");
@@ -6964,7 +6964,7 @@ function confirmRewind(id, n) {
     const label = el("label", "rewind-option"), files = el("input");
     files.type = "checkbox";
     files.name = "revert-files";
-    let desiredFiles = false, requested = false, loading = false, conflicts = 0;
+    let desiredFiles = false, requested = false, loading = false, conflicts = 0, revision;
     label.append(files, el("span", "", "Revert file changes"));
     const listing = el("div", "rewind-files");
     const status = el("p", "rewind-status");
@@ -6986,7 +6986,8 @@ function confirmRewind(id, n) {
       event.preventDefault();
       const revert = files.checked && !files.disabled;
       if (confirm.disabled || !active()) return;
-      done({ what: revert ? "both" : "conversation", force: revert && conflicts > 0 });
+      done({ what: revert ? "both" : "conversation", force: revert && conflicts > 0,
+        revision: revert ? revision : undefined });
     });
     box.onkeydown = (event) => {
       if (event.key === "Enter" && event.target === box && !composing(event)) {
@@ -7005,7 +7006,7 @@ function confirmRewind(id, n) {
       listing.classList.toggle("not-restoring", !files.checked);
       if (desiredFiles && !requested) void load();
       if (loading) status.hidden = !desiredFiles;
-      confirm.disabled = loading && desiredFiles;
+      confirm.disabled = desiredFiles && (loading || (refresh && !revision));
       relabel();
     });
     const load = async () => {
@@ -7018,6 +7019,7 @@ function confirmRewind(id, n) {
         const data = await rewindPreview(id, n);
         if (!Array.isArray(data.files)) throw new Error("The service returned an invalid file preview.");
         if (!active()) return;
+        revision = data.revision;
         listing.replaceChildren();
         for (const file of data.files) {
           const row = el("div", "rewind-file");
@@ -7075,8 +7077,9 @@ function confirmRewind(id, n) {
         }
       }
       loading = false;
-      if (active()) confirm.disabled = false;
+      if (active()) confirm.disabled = refresh && files.checked && !revision;
     };
+    if (refresh) queueMicrotask(() => { if (active()) files.click(); });
   }, "rewind-dialog");
 }
 
@@ -7102,9 +7105,20 @@ const rewind = guard(async (n, text) => {
     return;
   }
   notice("");
-  const choice = await confirmRewind(id, n);
-  if (!choice || !current()) return;
-  const done = await api(`/api/sessions/${id}/rewind`, { n, what: choice.what, force: choice.force });
+  let done, refresh = false;
+  while (current()) {
+    const choice = await confirmRewind(id, n, refresh);
+    if (!choice || !current()) return;
+    try {
+      done = await api(`/api/sessions/${id}/rewind`, { n, ...choice });
+      break;
+    } catch (error) {
+      if (error.code !== "stale_preview") throw error;
+      if (!current() || dialog.open) return;
+      toast(error.message);
+      refresh = true;
+    }
+  }
   if (!current()) return;
   if (done.conversation) drawHistory(done.history);
   setState(done.state);

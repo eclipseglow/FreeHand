@@ -98,7 +98,7 @@ def test_rewind_names_kept_and_overwritten_changes_and_asks_to_revert_anyway(pag
               "void confirmRewind('fixture', 0).then(value => answer = value)")
     click(page, '[name=revert-files]')
     page.wait_for("held.length === 1")
-    page.eval("held[0].resolve(" + json.dumps({"files": [
+    page.eval("held[0].resolve(" + json.dumps({"revision": "shown", "files": [
         {"path": "a.txt", "status": "M", "added": 1, "deleted": 1, "conflict": True},
         {"path": "b.txt", "status": "M", "added": 2, "deleted": 2, "kept": True},
         {"path": "c.txt", "status": "M", "added": 1, "deleted": 1}]}) + ")")
@@ -114,7 +114,7 @@ def test_rewind_names_kept_and_overwritten_changes_and_asks_to_revert_anyway(pag
     review_screenshots(page, "rewind-conflict")
     click(page, '.rewind-confirm')
     page.wait_for("!dialog.open")
-    assert page.eval("answer") == {"what": "both", "force": True}
+    assert page.eval("answer") == {"what": "both", "force": True, "revision": "shown"}
 
 
 @pytest.mark.parametrize("method", ["cancel", "close", "outside", "escape"])
