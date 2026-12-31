@@ -7,6 +7,7 @@ carried.
 from __future__ import annotations
 
 import base64
+from contextlib import suppress
 import html
 import json
 import re
@@ -265,8 +266,14 @@ def store_image(d: Path, data: bytes, *, temporary: bool = False) -> Path:
     if temporary:
         # Queue copies disappear on withdrawal. A cached URL must never identify the next upload.
         path = folder / f"{uuid.uuid4().hex}{ext}"
-        with path.open("xb") as stream:
-            stream.write(data)
+        stream = path.open("xb")
+        try:
+            with stream as target:
+                target.write(data)
+        except OSError:
+            with suppress(OSError):
+                path.unlink()
+            raise
         return path
     number = max((int(p.stem) for p in folder.iterdir() if p.stem.isdecimal()), default=0) + 1
     while True:

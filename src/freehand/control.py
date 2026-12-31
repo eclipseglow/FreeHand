@@ -756,8 +756,14 @@ class Controller:
             elif self.busy:
                 parts = [image_part(data) for _, data in images or []]
                 queue = self.dir / ".state" / "queue"
-                attachments = [{"name": name, "picture": export.store_image(queue, data, temporary=True).name}
-                               for name, data in images or []]
+                attachments = []
+                try:
+                    for name, data in images or []:
+                        picture = export.store_image(queue, data, temporary=True)
+                        attachments.append({"name": name, "picture": picture.name})
+                except OSError:
+                    self.discard_queue_images({"images": attachments})
+                    raise
                 self.queued.append(text)
                 entry = {"id": uuid.uuid4().hex, "text": text, "mode": mode, "images": attachments}
                 self.waiting.append(entry)
