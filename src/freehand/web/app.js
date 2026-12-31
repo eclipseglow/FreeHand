@@ -787,10 +787,11 @@ const log = $("log");
 // Following the newest lines until the person scrolls up, by any amount; back at the bottom, following again.
 const fromBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight;
 const nearBottom = () => view.stuck !== false;
+const showingWelcome = () => log.firstElementChild?.matches(".welcome:only-child");
 const syncLatest = () => {
   const b = $("latest");
   if (b) {
-    b.hidden = (nearBottom() && fromBottom() < 140) || !view.session;
+    b.hidden = !view.session || showingWelcome() || (nearBottom() && fromBottom() < 140);
     b.textContent = view.unseenContent ? "New content · Back to latest ↓" : "Back to latest ↓";
   }
 };
@@ -799,7 +800,8 @@ const toBottom = () => {
   if (view.replaying) return;                       // measuring every appended step forces layout of the growing log
   view.stuck = true;
   view.unseenContent = false;
-  log.scrollTop = log.scrollHeight;
+  // An empty conversation starts with setup instructions, not a latest message.
+  log.scrollTop = showingWelcome() ? 0 : log.scrollHeight;
   lastScrollTop = log.scrollTop;
   syncLatest();
 };

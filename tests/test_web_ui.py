@@ -475,6 +475,18 @@ def test_diff_split_wrap_folds_current_file_and_live_refresh_position(page):
     page.eval("api=realApi; view.session=null")
 
 
+def test_setup_starts_at_the_top_in_a_short_window(client, chrome_page):
+    page = chrome_page
+    page.set_viewport(420, 480)
+    sid = client.request("/api/sessions", {})[1]["id"]
+    page.navigate(server.address(client.httpd, client.hub) + "#" + sid)
+    page.wait_for("!!view.state && !!log.querySelector('.welcome .setup') && log.scrollHeight > log.clientHeight")
+    assert page.eval("log.scrollTop") == 0
+    assert page.eval("$('latest').hidden")
+    page.eval("log.replaceChildren(...Array.from({length: 30}, () => userNode({text:'Hi'}, new Date()))); toBottom()")
+    assert page.eval("log.scrollTop > 0 && fromBottom() < 1")
+
+
 def test_reading_position_resize_latest_and_mobile_layout(page):
     timeline.draw(page, timeline.history(12))
     page.eval("view.session='fixture'; log.scrollTop=650; view.stuck=false")
