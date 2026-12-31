@@ -723,7 +723,7 @@
           selection.classList.add("git-selection");
           patch.tabIndex = 0;
           const detail = el("div", "wb-review");
-          const show = async (file, staged) => {
+          const show = async (file, staged = file.worktree === " ") => {
             const id = ++patchRequest;
             const diff = await request("git-diff", { path: file.path, staged: staged ? "1" : "0",
               untracked: file.index === "?" ? "1" : "0" }, sid);
@@ -756,7 +756,7 @@
               if (check.checked) chosen.add(f); else chosen.delete(f);
               selection.hidden = !chosen.size;
             });
-            const name = button("", () => show(f, false), "file-name");
+            const name = button("", () => show(f), "file-name");
             const code = `${f.index}${f.worktree}`.trim() || "M";
             const fresh = code[0] === "?";           // git's own "??" says nothing to a person; U as editors have it
             const state = el("span", `git-st st-${fresh ? "U" : code[0]}`, fresh ? "U" : code);
@@ -818,7 +818,7 @@
             || ["AA", "DD"].includes(`${f.index}${f.worktree}`))) {
             content.append(text("Resolve conflicting files in your editor, then stage."));
           }
-          if (data.files.length) show(data.files[0], false).catch(() => {});
+          if (data.files.length) show(data.files[0]).catch(() => {});
         },
         History() {
           content.replaceChildren();

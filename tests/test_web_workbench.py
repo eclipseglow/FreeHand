@@ -78,6 +78,27 @@ def test_closed_csv_preview_skips_localization_until_reopened(client, chrome_pag
     assert page.eval("document.querySelector('#drawer .data-table td').textContent") == 'sample'
 
 
+def test_git_filename_prefers_the_worktree_unless_only_the_index_changed(client, chrome_page):
+    page, cwd = chrome_page, client.hub.cwd
+    git(cwd, "init", "-b", "main")
+    for name in ("a.txt", "b.txt"):
+        (cwd / name).write_text("original\n")
+    git(cwd, "add", "a.txt", "b.txt")
+    git(cwd, "commit", "-m", "initial")
+    for name in ("a.txt", "b.txt"):
+        (cwd / name).write_text("staged\n")
+    git(cwd, "add", "a.txt", "b.txt")
+    (cwd / "b.txt").write_text("unstaged\n")
+    start(page, client, create(client))
+    page.eval("freehandWorkbench.open('git')")
+    added = "document.querySelector('.git-patch .d-add .d-text')?.textContent.trim()"
+    page.wait_for("!!document.querySelector('.git-patch')")
+    assert page.eval(added) == "staged"
+    for name, expected in (("b.txt", "unstaged"), ("a.txt", "staged")):
+        page.eval(f"document.querySelector('.git-files [data-path=\"{name}\"] .file-name').click()")
+        page.wait_for(f"{added} === '{expected}'")
+
+
 def test_workbench_panels_file_csv_git_and_safe_review(client, chrome_page):
     sid = create(client)
     cwd = client.hub.cwd
