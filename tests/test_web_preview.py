@@ -105,6 +105,20 @@ def test_markdown_preview_resolves_links_relative_to_the_document(preview):
     assert page.eval("activeFile.data.path") == str(cwd.resolve() / "notes.md")
 
 
+def test_csv_row_numbers_scroll_with_their_data_below_the_fixed_header(preview):
+    page, sid, cwd = preview
+    (cwd / "data.csv").write_text("a,b\n" + "foo,bar\n" * 100)
+    page.eval("previewFile(view.session, 'data.csv')")
+    page.wait_for("!!document.querySelector('.data-table')")
+    assert page.eval("""(() => {
+      const table = document.querySelector('.data-table');
+      table.closest('.file-preview').scrollTop = 500;
+      const top = cell => cell.getBoundingClientRect().top;
+      const [number, value] = table.rows[1].cells;
+      return top(number) === top(value) && top(value) < top(table.rows[0].cells[1]);
+    })()""")
+
+
 def test_preview_default_and_context_actions(preview, launches):
     page, sid, cwd = preview
     # Sent attachments use the same keyboard-accessible entry point as reply file links.
