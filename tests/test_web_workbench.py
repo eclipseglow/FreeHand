@@ -342,6 +342,16 @@ def test_history_opened_during_a_commit_shows_the_new_commit(client, chrome_page
     assert page.eval("document.querySelector('.git-files').textContent.includes('Nothing to commit')")
 
 
+def test_sent_message_font_tracks_the_composer_size(client, chrome_page):
+    page = chrome_page
+    start(page, client, create(client))
+    page.eval("log.replaceChildren(userNode({text: 'Hello'}, new Date()))")
+    for size in (22, 14):
+        page.eval(f"document.documentElement.style.setProperty('--user-font-size', '{size}px')")
+        assert page.eval("getComputedStyle(document.querySelector('#log .you > .text')).fontSize") == f"{size}px"
+        assert page.eval("getComputedStyle(input).fontSize") == f"{size}px"
+
+
 def test_overview_commits_shows_the_branch_and_settings_is_one_window(client, chrome_page):
     sid = create(client)
     cwd = client.hub.cwd

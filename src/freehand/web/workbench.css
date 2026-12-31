@@ -100,7 +100,7 @@
   padding: 8px 12px; border-radius: var(--radius-m); font-size: var(--text-s); margin-bottom: 8px; text-align: left; }
 .draft-storage-status[hidden] { display: none; }
 :root { --user-font-size: var(--text-l); }
-#input, #log .say, #log .user { font-size: var(--user-font-size); }
+#input, #log .say, #log .you { font-size: var(--user-font-size); }
 :root[data-font="mono"] #input, :root[data-font="mono"] #log .say { font-family: ui-monospace, monospace; }
 :root[data-font="serif"] #input, :root[data-font="serif"] #log .say { font-family: Georgia, "Songti SC", serif; }
 :root[data-density="compact"] #sessions .row { padding-top: 3px; padding-bottom: 3px; }
