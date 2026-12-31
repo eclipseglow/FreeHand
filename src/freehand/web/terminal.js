@@ -218,9 +218,9 @@
     }
     csi(final, raw) {
       const priv = raw.startsWith("?");
-      // SGR 4:0 cancels underline (24). Parsing just the leading 4 would turn it on instead.
+      // SGR 4:0 means underline off (24), even with zero padding. parseInt alone would turn it on.
       const args = raw.replace(/^[?>=!]/, "").split(";").map((v) =>
-        final === "m" && v === "4:0" ? 24 : parseInt(v, 10));
+        final === "m" && /^0*4:0+$/.test(v) ? 24 : parseInt(v, 10));
       const n = (i = 0, d = 1) => (Number.isFinite(args[i]) && args[i] > 0 ? args[i] : d);
       // A column shift can split a pair at the insertion point or at the far end of the shifted range.
       if (final === "P" || final === "@") {

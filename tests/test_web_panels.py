@@ -38,10 +38,20 @@ def test_the_terminal_moves_its_cursor_erases_and_overwrites_as_a_shell_expects(
 
 
 def test_sgr_underline_style_zero_clears_only_the_underline():
+    assert screen("\x1b[4:0mX", then="s.runs()[0][0].style") == ""
     runs = screen("\x1b[1;4mA\x1b[4:0mB\x1b[4:1mC", then="s.runs()[0]")
     assert ["text-decoration:underline" in run["style"] for run in runs[:3]] == [True, False, True]
     assert "font-weight:700" in runs[1]["style"]
-    assert screen("\x1b[4:0mX", then="s.runs()[0][0].style") == ""
+
+
+def test_sgr_underline_zero_accepts_padding_and_split_writes_among_other_attributes():
+    # Split the subparameter across writes and keep the surrounding attributes and colours intact.
+    then = ("(s.write('00;3mB\\x1b[4:03mC'), s.lines[0].slice(0, 3)"
+            ".map(c => [c.attr.underline, c.attr.bold, c.attr.italic, c.attr.fg]))")
+    assert screen("\x1b[1;4mA\x1b[38;2;1;2;3;04:", then=then) == [
+        [True, True, False, None], [False, True, True, "rgb(1,2,3)"], [True, True, True, "rgb(1,2,3)"],
+    ]
+    assert screen("\x1b[4;4:00mX", then="s.runs()[0][0].style") == ""
 
 
 def test_style_changes_keep_the_last_character_and_wrap_only_when_more_text_arrives():
