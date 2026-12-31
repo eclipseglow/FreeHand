@@ -13,7 +13,8 @@
   const label = (key) => { const s = sections.find((s) => s[0] === key); return tr(s[1]); };
   const defaultKeys = { new: "Mod+N", switcher: "Mod+K", settings: "Mod+,", sidebar: "Mod+B",
     files: "Alt+1", git: "Alt+2", terminal: "Mod+J", tasks: "Alt+4", health: "Alt+5", panel: "Mod+Alt+B" };
-  let recordingKey = false;
+  let cancelRecording = null;
+  dialog.addEventListener("close", () => { if (!dialog.open) cancelRecording?.(); });
   const syncKeys = () => {
     const keys = { ...defaultKeys, ...recall("freehand.keybindings", {}) };
     desktop?.setShortcuts?.(keys).catch(() => toast("Native shortcut settings could not be updated."));
@@ -2782,24 +2783,29 @@
           terminal: tr("Terminal"), panel: tr("Side panel"), files: tr("Files"),
           git: "Git", tasks: tr("Activity"), health: tr("About") }[id] || label(id);
         const bind = button(pretty(bindings[id] || fallback), () => {
+          cancelRecording?.();
           bind.textContent = tr("Press keys…");
           bind.classList.add("recording");
-          recordingKey = true;
+          cancelRecording = () => {
+            document.removeEventListener("keydown", capture, true);
+            cancelRecording = null;
+            bind.classList.remove("recording");
+            bind.textContent = pretty(bindings[id] || fallback);
+          };
           const capture = (e) => {
+            // A tab switch can detach the pane before the dialog's close event runs.
+            if (!active(body)) { cancelRecording(); return; }
             e.preventDefault(); e.stopImmediatePropagation();
             if (["Meta", "Control", "Alt", "Shift"].includes(e.key)) return;
-            document.removeEventListener("keydown", capture, true);
-            recordingKey = false;
-            bind.classList.remove("recording");
-            if (!active(body)) return;
-            if (e.key === "Escape") { bind.textContent = pretty(bindings[id] || fallback); return; }
+            cancelRecording();
+            if (e.key === "Escape") return;
             const combo = chord(e);
             if (!(e.altKey || e.ctrlKey || e.metaKey) || e.key.length !== 1
               || ["Mod+Q", "Mod+W", "Mod+R", "Mod+L", "Mod+T", "Mod+C", "Mod+V", "Mod+X", "Mod+Z", "Mod+A"]
                 .includes(combo)
               || Object.entries({ ...defaultKeys, ...bindings }).some(([k, v]) => k !== id && v === combo)) {
               toast("Choose a unique modified shortcut. Editing and system shortcuts are reserved.");
-              bind.textContent = pretty(bindings[id] || fallback); return;
+              return;
             }
             bindings[id] = combo; keep("freehand.keybindings", bindings); bind.textContent = pretty(combo); syncKeys();
           };
@@ -2894,7 +2900,7 @@
       .filter(Boolean).join("+");
   }
   document.addEventListener("keydown", (event) => {
-    if (recordingKey || event.isComposing || dialog.open) return;
+    if (event.isComposing || dialog.open) return;
     const bindings = { ...defaultKeys, ...recall("freehand.keybindings", {}) };
     const combo = chord(event), found = Object.entries(bindings).find(([, key]) => key === combo);
     // in the terminal every key is the shell's, but the ones that hide it or the panel

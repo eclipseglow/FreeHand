@@ -242,6 +242,19 @@ def test_native_and_page_search_use_the_same_switcher():
     assert 'else if (name === "find") commandPalette();' in native
 
 
+def test_closing_settings_cancels_shortcut_recording(client, chrome_page):
+    page = chrome_page
+    start(page, client, create(client))
+    page.eval("void openSettings('shortcuts')")
+    page.wait_for("Boolean(dialog.querySelector('.keys-button'))")
+    page.eval("dialog.querySelector('.keys-button').click(); dialog.querySelector('.settings-close').click()")
+    page.wait_for("!dialog.open")
+    assert page.eval("""input.focus(); input.dispatchEvent(new KeyboardEvent('keydown',
+        {key: 'a', code: 'KeyA', bubbles: true, cancelable: true}))""")
+    page.eval("document.dispatchEvent(new KeyboardEvent('keydown', {key:'k', code:'KeyK', ctrlKey:true}))")
+    page.wait_for("Boolean(dialog.querySelector('.palette-search'))")
+
+
 def test_remapped_shortcut_replaces_default_and_handles_document_events(client, chrome_page):
     sid = create(client)
     start(chrome_page, client, sid)
