@@ -20,6 +20,18 @@
     const hint = $("new").querySelector("kbd");
     if (hint) hint.textContent = keys.new.replace("Mod+", MOD);
   };
+  function cleanShortcuts(allowed) {
+    const saved = recall("freehand.keybindings", {});
+    const reset = new Set(Object.keys(saved).filter(id => !Object.hasOwn(defaultKeys, id) || !allowed(saved[id])));
+    // Restoring one default can displace another shortcut, whose own default may also have been reused.
+    for (const id of reset) {
+      delete saved[id];
+      for (const [other, key] of Object.entries(saved)) {
+        if (key === defaultKeys[id]) reset.add(other);
+      }
+    }
+    if (reset.size) keep("freehand.keybindings", saved);
+  }
   let selected = "files";
   // a commit message being written outlives the Git panel being drawn again (a stage, an unstage, a refresh), one per
   // repository; it is let go once committed
@@ -3102,9 +3114,7 @@
   });
   if (desktop?.setShortcuts) {
     // One unsupported binding saved by an older version would still block every subsequent menu update.
-    const saved = recall("freehand.keybindings", {});
-    const valid = Object.entries(saved).filter(([, key]) => supportedKey(key));
-    if (valid.length !== Object.keys(saved).length) keep("freehand.keybindings", Object.fromEntries(valid));
+    cleanShortcuts(supportedKey);
   }
   syncKeys();
 })();

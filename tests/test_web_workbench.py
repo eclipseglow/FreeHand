@@ -906,6 +906,20 @@ def test_git_names_an_untracked_file_as_a_person_would_and_offers_the_commit_onc
     assert not chrome_page.exceptions
 
 
+def test_resetting_unsupported_key_frees_the_restored_defaults(client, chrome_page):
+    page = chrome_page
+    page.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
+        localStorage.setItem('freehand.keybindings', JSON.stringify({
+          settings: 'Mod+K', switcher: 'Mod+N', new: 'Mod+]', sidebar: 'Alt+9'
+        }));
+        window.freehandDesktop = {platform: 'win32', setShortcuts: async keys => { window.menuKeys = keys; }};
+    """})
+    start(page, client, create(client))
+    assert page.eval("recall('freehand.keybindings', {})") == {'sidebar': 'Alt+9'}
+    assert page.eval("[menuKeys.new, menuKeys.switcher, menuKeys.settings]") == ['Mod+N', 'Mod+K', 'Mod+,']
+    assert page.eval("new Set(Object.values(menuKeys)).size === Object.keys(menuKeys).length")
+
+
 def test_unsupported_shortcut_does_not_block_the_next_menu_update(client, chrome_page):
     page = chrome_page
     page.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
