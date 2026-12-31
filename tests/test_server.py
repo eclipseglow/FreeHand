@@ -1914,13 +1914,13 @@ def test_queued_effort_rejects_stale_ids_steers_and_unsupported_levels(project, 
     session.set_trust(project.hub.cwd, True)
     c = project.hub.create(project.hub.cwd)
     c.busy = True
+    monkeypatch.setattr("freehand.modelmetadata.bundled_efforts", lambda: {"api.openai.com": {"limited": "low high"}})
+    c.configure("model", "limited")
     c.send("same", mode="queue")
     c.send("same", mode="steer")
     c.send("same", mode="queue")
     removed, steer, waiting = c.state()["queued_messages"]
     c.unqueue("same", removed["id"])
-    monkeypatch.setattr("freehand.modelmetadata.bundled_efforts", lambda: {"api.openai.com": {"limited": "low high"}})
-    c.configure("model", "limited")
     at = f"/api/sessions/{c.dir.name}/queue-effort"
     for key, level in [(removed["id"], "low"), (steer["id"], "low"), ("", "low"), (waiting["id"], "max"),
                        (waiting["id"], None)]:
@@ -1930,10 +1930,11 @@ def test_queued_effort_rejects_stale_ids_steers_and_unsupported_levels(project, 
     c.busy = False
 
 
-def test_queued_effort_fits_the_model_at_delivery_without_changing_the_pending_default(project, monkeypatch):
+def test_queued_message_keeps_its_model_when_another_is_chosen_later(project, monkeypatch):
     monkeypatch.setattr("freehand.modelmetadata.bundled_efforts", lambda: {"api.openai.com": {"limited": "low high"}})
     session.set_trust(project.hub.cwd, True)
     c = project.hub.create(project.hub.cwd)
+    before = c.agent.cfg["model"]
     seen = []
 
     def turn(text, images):
@@ -1948,8 +1949,63 @@ def test_queued_effort_fits_the_model_at_delivery_without_changing_the_pending_d
     c.configure("reasoning_effort", "low")
     c.send("docs", mode="queue")
     c.work("start", [])
-    assert seen[1:] == [("review", "limited", "high"), ("docs", "limited", "low")]
-    assert c.state()["reasoning_effort"] == "low"
+    assert seen[1:] == [("review", before, "xhigh"), ("docs", "limited", "low")]
+    assert (c.state()["model"], c.state()["reasoning_effort"]) == ("limited", "low")
+    assert not c.pending
+
+
+def test_queued_messages_each_run_on_the_model_they_were_sent_with(project, monkeypatch):
+    srv = FakeResponses([[say("Done.")]] * 4)
+    try:
+        for key, value in (("api_base", srv.url), ("model", "gpt-6-astra"), ("reasoning_effort", "medium")):
+            session.save_setting(key, value)
+        session.set_trust(project.hub.cwd, True)
+        c = project.hub.create(project.hub.cwd)
+        original = c.agent.call_model
+
+        def call_model():
+            if not srv.requests:
+                for text, model, effort in (("A", "gpt-6.3-astra", "high"), ("B", "gpt-6-astra", "low"),
+                                            ("C", "gpt-6.3-astra", "medium")):
+                    c.configure("model", model)
+                    c.configure("reasoning_effort", effort)
+                    c.send(text, mode="queue")
+                c.configure("model", "gpt-6-astra")
+            elif len(srv.requests) == 1:
+                assert session.read_settings()["model"] == "gpt-6-astra"     # a borrowed model is no new default
+            return original()
+
+        monkeypatch.setattr(c.agent, "call_model", call_model)
+        c.send("first")
+        c.worker.join(10)
+        assert [(r["model"], r["reasoning"]["effort"]) for r in srv.requests] == [
+            ("gpt-6-astra", "medium"), ("gpt-6.3-astra", "high"), ("gpt-6-astra", "low"), ("gpt-6.3-astra", "medium")]
+        assert c.state()["model"] == "gpt-6-astra" and not c.pending
+    finally:
+        srv.close()
+
+
+def test_a_queued_model_that_cannot_be_used_returns_the_message_and_keeps_the_chats_choice(project, monkeypatch):
+    from freehand.control import ControlError
+
+    session.set_trust(project.hub.cwd, True)
+    c = project.hub.create(project.hub.cwd)
+    monkeypatch.setattr(c, "turn", lambda text, images: True)
+    configure = c.configure
+
+    def refuse(key, value, *args, **kwargs):
+        if value == "gone" and kwargs.get("between_turns"):
+            raise ControlError("That model is gone.")
+        return configure(key, value, *args, **kwargs)
+
+    monkeypatch.setattr(c, "configure", refuse)
+    c.busy = True
+    c.configure("model", "gone")
+    c.send("not sent", mode="queue")
+    c.configure("model", "gpt-6.3-astra")
+    c.work("start", [])
+    assert c.state()["model"] == "gpt-6.3-astra" and not c.pending and not c.busy
+    assert "not sent" in json.dumps([e for e in c.buffer if e["type"] != "user"])
 
 
 @pytest.mark.parametrize("stop", [False, True], ids=["error", "interrupt"])

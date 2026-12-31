@@ -471,6 +471,7 @@ class Controller:
                 "pinned": bool(info.get("pinned")), "archived": bool(info.get("archived")),
                 "image_max_bytes": attachments.budget(cfg),
                 "model": cfg.get("model"), "reasoning_effort": effort,
+                "turn_effort": cfg.get("reasoning_effort"),     # a queued message's own level while it runs
                 "efforts": session.model_efforts(cfg, self.pending.get("model") or cfg.get("model")),
                 "compaction": cfg.get("compaction"), "progress_updates": cfg.get("progress_updates") is True,
                 "request_user_input": cfg.get("request_user_input", True) is True,
@@ -761,8 +762,11 @@ class Controller:
                 self.waiting.append(entry)
                 if mode == "queue":
                     cfg = self.agent.cfg
-                    offered = session.model_efforts(cfg, self.pending.get("model"))
+                    entry["model"] = self.pending.get("model") or cfg.get("model")
+                    entry["connection"] = self.pending.get("connection") or cfg.get("connection_id") or "current"
+                    offered = session.model_efforts(cfg, entry["model"])
                     if offered:
+                        entry["efforts"] = offered
                         effort = self.pending.get("reasoning_effort") or self._chat_effort or cfg["reasoning_effort"]
                         entry["reasoning_effort"] = session.fit_effort(effort, offered)
                     self.deferred.append((text, list(images or [])))
@@ -804,7 +808,7 @@ class Controller:
             for i, entry in enumerate(self.waiting):
                 if entry["id"] != queue_id or entry["mode"] != "queue":
                     continue
-                if effort not in session.model_efforts(self.agent.cfg, self.pending.get("model")):
+                if effort not in session.model_efforts(self.agent.cfg, entry.get("model")):
                     raise ControlError("Choose a reasoning effort supported by this model.")
                 # Earlier queue snapshots may still be in the event replay buffer.
                 self.waiting[i] = {**entry, "reasoning_effort": effort}
@@ -871,9 +875,10 @@ class Controller:
                     if self.stopping:
                         break                        # Stop came while the finished turn's file changes were compared
                     # Apply the choice before taking a follow-up so a failed switch can return it unsent.
-                    changed = bool(self.pending)
+                    own = self._next_model()
+                    changed = bool(self.pending or own)
                     if changed:
-                        problem = self.apply_pending()
+                        problem = self._borrow_model(*own) if own else self.apply_pending()
                         if problem:
                             finished = True
                             self._finish_work(problem)
@@ -904,6 +909,36 @@ class Controller:
             if not finished:
                 with self.lock:
                     self._finish_work()
+
+    def _next_model(self) -> tuple[str, str] | None:
+        """The model and connection of the queued message up next, when the chat's latest choice is another."""
+        if not self.deferred or any(e["mode"] == "steer" for e in self.waiting):
+            return None
+        entry = next((e for e in self.waiting if e["mode"] == "queue"), None)
+        if not entry or not entry.get("model"):
+            return None
+        cfg = self.agent.cfg
+        chosen = (self.pending.get("model") or cfg.get("model"),
+                  self.pending.get("connection") or cfg.get("connection_id") or "current")
+        own = (entry["model"], entry["connection"])
+        return own if own != chosen else None
+
+    def _borrow_model(self, model: str, connection: str) -> str | None:
+        """Run the next queued message on its own model. The chat's choice stays pending until the queue is done."""
+        cfg = self.agent.cfg
+        here = cfg.get("connection_id") or "current"
+        self.pending.setdefault("model", cfg.get("model"))
+        self.pending.setdefault("connection", here)       # a choice without one meant the connection in use then
+        if cfg.get("reasoning_effort"):
+            self.pending.setdefault("reasoning_effort", cfg["reasoning_effort"])
+        if (model, connection) == (cfg.get("model"), here):
+            return None
+        try:
+            self.configure("model", model, connection, between_turns=True, remember=False)
+        except ControlError as exc:
+            self.apply_pending()                         # the message comes back; the chat keeps its own choice
+            return str(exc)
+        return None
 
     def _turn_with_effort(self, message: str | Resume, images: list[tuple[str, bytes]], effort: str | None) -> bool:
         # A queued choice belongs to the whole turn, not to the session or messages queued while it runs.
@@ -1509,7 +1544,8 @@ class Controller:
         connections.write_session_route(self.dir / "config.json", changes, removed)
         self.mine()                                  # the move is journaled
 
-    def configure(self, key: str, value: Any, connection: Any = None, *, between_turns: bool = False) -> None:
+    def configure(self, key: str, value: Any, connection: Any = None, *, between_turns: bool = False,
+                  remember: bool = True) -> None:
         """The model or the reasoning effort of this session (and, like /model, of new ones). Chosen while the model
         works, it is set when the turn is over: a turn does not change model halfway. A model of another saved
         *connection* moves this conversation there; the default for new conversations stays what it was."""
@@ -1564,6 +1600,8 @@ class Controller:
         session._atomic_write_json(self.dir / "config.json", cfg)
         self.agent.cfg.update(changes)
         self.mine()                                  # a switch of API is journaled
+        if not remember:
+            return
         if key in ("model", "reasoning_effort"):
             session.save_session_setting(self.agent.cfg, key, value)
         else:

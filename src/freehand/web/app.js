@@ -5665,11 +5665,12 @@ function waitingNode(entry) {
       }
     } finally { back.disabled = false; }
   }));
-  node.append(lead, details, back);
+  node.append(lead, details, el("span", "queue-settings"), back);
   return node;
 }
 
-function syncQueueEffort(node, entry, offered) {
+// A row names its model and level only where they change from the message before it; the others show them on hover.
+function syncQueueEffort(node, entry, offered, before) {
   let button = node.querySelector(".queue-effort");
   if (!entry.id || entry.mode !== "queue" || !entry.reasoning_effort || !offered?.length) {
     button?.remove();
@@ -5685,9 +5686,11 @@ function syncQueueEffort(node, entry, offered) {
       button.focus();
       return api(at("queue-effort"), { queue_id: node.dataset.id, reasoning_effort: effort });
     }));
-    node.querySelector(":scope > .link").before(button);
+    node.querySelector(".queue-settings").append(button);
   }
   const level = fitEffort(entry.reasoning_effort, offered);
+  // A new model is named with its level, even when the level stays.
+  button.classList.toggle("same", level === before && !node.querySelector(".queue-model:not(.same)"));
   if (level === button.dataset.effort && offered.join() === button.dataset.offered) return;
   if (button === view.menuFrom) leaveMenu();
   const label = effortName(level, offered);
@@ -5697,14 +5700,32 @@ function syncQueueEffort(node, entry, offered) {
   button.replaceChildren(label, icon("down"));
 }
 
+function syncQueueModel(node, entry, before) {
+  let label = node.querySelector(".queue-model");
+  if (!entry.model) { label?.remove(); return; }
+  if (label?.title !== entry.model) {
+    label?.remove();
+    label = el("span", "queue-model");
+    label.append(modelName(entry.model, modelLabel(entry.model)));
+    label.title = entry.model;
+    node.querySelector(".queue-settings").prepend(label);
+  }
+  label.classList.toggle("same", entry.model === before);
+}
+
 function syncWaiting(state) {
   if (state && !Array.isArray(state.queued_messages) && !Array.isArray(state.queued)) return;
   const entries = state?.queued_messages || (state?.queued || []).map((text) => ({ text }));
   const previous = [...view.waiting];
+  let model = state?.model;
+  let before = state?.turn_effort || state?.reasoning_effort;
   view.waiting = entries.map((entry) => {
     const i = previous.findIndex((n) => entry.id ? n.dataset.id === entry.id : n.dataset.text === entry.text);
     const node = i < 0 ? waitingNode(entry) : previous.splice(i, 1)[0];
-    syncQueueEffort(node, entry, state.efforts);
+    syncQueueModel(node, entry, model);
+    if (entry.model) model = entry.model;
+    syncQueueEffort(node, entry, entry.efforts || state?.efforts, before);
+    if (entry.mode === "queue" && entry.reasoning_effort) before = entry.reasoning_effort;
     return node;
   });
   syncOutbox();
