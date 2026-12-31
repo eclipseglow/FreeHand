@@ -37,6 +37,13 @@ def test_the_terminal_moves_its_cursor_erases_and_overwrites_as_a_shell_expects(
     assert screen("abc\x1b[1G\x1b[2@") == "  abc"                                # insert blanks
 
 
+def test_sgr_underline_style_zero_clears_only_the_underline():
+    runs = screen("\x1b[1;4mA\x1b[4:0mB\x1b[4:1mC", then="s.runs()[0]")
+    assert ["text-decoration:underline" in run["style"] for run in runs[:3]] == [True, False, True]
+    assert "font-weight:700" in runs[1]["style"]
+    assert screen("\x1b[4:0mX", then="s.runs()[0][0].style") == ""
+
+
 def test_style_changes_keep_the_last_character_and_wrap_only_when_more_text_arrives():
     for style in ("", "\x1b[m", "\x1b[0m", "\x1b[1m", "\x1b[31m\x1b[0m"):
         assert screen("abcd" + style + "Z", cols=4) == "abcd\nZ"
