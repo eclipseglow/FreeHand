@@ -1430,6 +1430,7 @@ class Agent:
         if persistent and not supports_persistent(self.cfg):
             raise ModelError(0, PERSISTENT_UNAVAILABLE)
         force_refresh = refreshed = False
+        retried_padding = False
         unreadable = retries = connection_retries = 0
         limit = self._retry_limit("stream_max_retries")
         self._retry_waited = 0.0
@@ -1486,6 +1487,15 @@ class Agent:
                 if exc.code in ("server_overloaded", "policy_capacity_unavailable") and retry_after is None:
                     raise last from None
                 status, reason, detail = last.status, f"the stream failed ({exc.code})", error_detail(exc.body)
+            except _providers.ArgumentWhitespaceLoop as exc:
+                self._check_cancel()
+                # Switching transports cannot fix generation. Allow one fresh attempt within the stream budget.
+                last = ModelError(0, str(exc))
+                if retried_padding or retries >= limit or not self._backoff(retry_delay(0), str(exc), 0, max_retries=1):
+                    break
+                retried_padding = True
+                retries += 1
+                continue
             except StreamInterrupted as exc:
                 self._check_cancel()
                 last, reason = exc, _connection_problem(exc)

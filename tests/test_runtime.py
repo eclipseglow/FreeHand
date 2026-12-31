@@ -875,13 +875,15 @@ def test_a_completed_tool_result_is_on_disk_before_the_next_step(tmp_path):
     assert results["call_bash_2"].startswith("[harness] this tool call has no result")
 
 
-def test_oversized_invalid_arguments_are_shortened_before_the_first_tool_runs(tmp_path):
+@pytest.mark.parametrize("stream", [False, True])
+def test_oversized_invalid_arguments_are_shortened_before_the_first_tool_runs(tmp_path, stream):
     good = call("bash", 1, command="x" * 80000)
-    raw = '{"command":"true"' + "   \r" * 52116  # Missing closing brace, followed by whitespace (#1484).
+    # A streamed whitespace run is interrupted earlier. Other malformed calls can still reach the checkpoint.
+    raw = '{"command":"' + "x" * 208468 + '"' if stream else '{"command":"true"' + "   \r" * 52116
     bad = {**call("bash", 2), "arguments": raw}
     srv = FakeResponses([[good, bad], [say("finished")]])
     try:
-        h = make_session(tmp_path, srv.url)
+        h = make_session(tmp_path, srv.url, stream=stream)
         agent = load_runtime(h).Agent(h)
         ran = []
 
@@ -898,7 +900,7 @@ def test_oversized_invalid_arguments_are_shortened_before_the_first_tool_runs(tm
     assert good in checkpoint
     saved = next(i for i in checkpoint if i.get("call_id") == bad["call_id"])
     assert len(saved["arguments"]) < 4000
-    assert json.loads(saved["arguments"])["_invalid_json_preview"] == raw.rstrip()
+    assert json.loads(saved["arguments"])["_invalid_json_preview"] == raw[:256].rstrip()
     assert saved in transcript(h)
     assert bad in calltrace.Reader(calltrace.trace_dir(h)).output(1)
     replay = srv.requests[1]["input"]
