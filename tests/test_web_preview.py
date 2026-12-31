@@ -89,13 +89,18 @@ def test_markdown_images_resolve_from_the_document_folder(preview):
     page, sid, cwd = preview
     folder = cwd / "docs%20v1"
     folder.mkdir()
-    (folder / "chart.png").write_bytes((cwd / "figure.png").read_bytes())
-    (folder / "notes.md").write_text("![Chart](chart.png)\n\n![Parent](../figure.png)")
+    links = [("chart.png", "chart.png?v=1#preview"), ("chart 1.png", "./chart%201.png"),
+             ("chart%201.png", "chart%25201.png"), ("100%.png", "100%.png"), ("图#1.png", "%E5%9B%BE%231.png")]
+    for name, _ in links:
+        (folder / name).write_bytes((cwd / "figure.png").read_bytes())
+    body = "\n\n".join(f"![Chart]({url})" for _, url in links)
+    (folder / "notes.md").write_text(body + "\n\n![Parent](../figure.png)")
     page.eval("previewFile(view.session, 'docs%2520v1/notes.md')")
     images = "[...document.querySelectorAll('.preview-markdown img.md-img')]"
     page.wait_for("!!document.querySelector('.preview-markdown')")
-    assert page.eval(f"{images}[0]?.dataset.path") == str(folder.resolve() / "chart.png")
-    page.wait_for(f"{images}.filter(img => img.naturalWidth === 1).length === 2")
+    page.wait_for(f"{images}.filter(img => img.naturalWidth === 1).length === {len(links) + 1}")
+    paths = page.eval(f"{images}.slice(0, -1).map(img => img.dataset.path)")
+    assert [Path(path).resolve() for path in paths] == [folder.resolve() / name for name, _ in links]
 
 
 def test_markdown_preview_resolves_links_relative_to_the_document(preview):

@@ -2795,7 +2795,11 @@ function resolveMarkdownLinks(body, path) {
   // The image endpoint takes a filesystem path directly, including any literal % in the folder name.
   for (const img of body.querySelectorAll("img.md-img[data-path]")) {
     const src = img.dataset.path;
-    if (relative(src)) img.dataset.path = joinPath(folder, src);
+    if (!relative(src)) continue;
+    // Only the link is URL-encoded. Split first so an escaped # or ? stays part of the filename.
+    let name = src.split(/[?#]/, 1)[0];
+    try { name = decodeURIComponent(name); } catch { /* A literal percent is valid in a filename. */ }
+    if (name && relative(name)) img.dataset.path = joinPath(folder, name);
   }
 }
 
