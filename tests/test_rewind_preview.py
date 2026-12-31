@@ -291,3 +291,30 @@ def test_partial_rewind_names_the_failed_file_and_completed_deletion(project, mo
     assert len(c.asked()) == 1 and c.snaps.has_checkpoint(commit)
     assert project.request(at, {'n': 0, 'what': 'both'})[0] == 200
     assert not b.exists() and not c.asked()
+
+
+def test_checkout_failure_reports_earlier_deletions_and_can_be_retried(project, monkeypatch):
+    from freehand.snapshots import SnapshotError
+
+    c = conversation(project)
+    a, b = c.cwd / 'a.txt', c.cwd / 'b.txt'
+    b.write_text('before')
+    commit = message(c, 'Create a and edit b')
+    a.write_text('new')
+    b.write_text('after')
+    finish(c, commit)
+    git = c.snaps._git
+
+    def fail_checkout(*args, **kwargs):
+        if args[0] == 'checkout':
+            raise SnapshotError('could not write b.txt: file in use')
+        return git(*args, **kwargs)
+
+    at = f'/api/sessions/{c.dir.name}/rewind'
+    with monkeypatch.context() as patch:
+        patch.setattr(c.snaps, '_git', fail_checkout)
+        status, data = project.request(at, {'n': 0, 'what': 'both'})
+    assert status == 409 and 'Already reverted: a.txt.' in data['error'] and 'b.txt' in data['error']
+    assert not a.exists() and b.read_text() == 'after' and c.snaps.has_checkpoint(commit)
+    assert project.request(at, {'n': 0, 'what': 'both'})[0] == 200
+    assert not a.exists() and b.read_text() == 'before' and not c.asked()
