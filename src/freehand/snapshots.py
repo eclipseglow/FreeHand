@@ -1021,14 +1021,24 @@ class Snapshots(_Store):
                 by_source.setdefault(source, []).append(path)
         self._check_saved(by_source)
         plan = self._checkout_plan(by_source)
+        completed = []
         for path, _, result, _ in steps:
-            if result is None:
-                self._remove(path)
-            elif isinstance(result, bytes):
-                self._clear_dir(path)
-                safepath.write_bytes(self.workdir, self.workdir / path, result)
-            else:
-                self._clear_dir(path)
+            try:
+                if result is None:
+                    self._remove(path)
+                elif isinstance(result, bytes):
+                    self._clear_dir(path)
+                    safepath.write_bytes(self.workdir, self.workdir / path, result)
+                else:
+                    self._clear_dir(path)
+                    continue  # The checkout below has not restored this file yet.
+            except OSError as exc:
+                more = f" and {len(completed) - 20} more" if len(completed) > 20 else ""
+                detail = f" Already reverted: {', '.join(completed[:20])}{more}." if completed else ""
+                reason = (exc.strerror or str(exc)).rstrip(".")
+                raise SnapshotError(f"Cannot restore {path}: {reason}.{detail} "
+                                    "Checkpoints were kept. Check the file and try again.") from None
+            completed.append(path)
         for args in plan:
             self._git(*args)
         # The files as they were, should the person want back what the overwrite replaced.
