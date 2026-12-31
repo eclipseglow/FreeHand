@@ -2795,6 +2795,7 @@
             if (e.key === "Escape") { bind.textContent = pretty(bindings[id] || fallback); return; }
             const combo = chord(e);
             if (!(e.altKey || e.ctrlKey || e.metaKey) || e.key.length !== 1
+              || (desktop?.setShortcuts && !supportedKey(combo))
               || ["Mod+Q", "Mod+W", "Mod+R", "Mod+L", "Mod+T", "Mod+C", "Mod+V", "Mod+X", "Mod+Z", "Mod+A"]
                 .includes(combo)
               || Object.entries({ ...defaultKeys, ...bindings }).some(([k, v]) => k !== id && v === combo)) {
@@ -2887,6 +2888,9 @@
     },
   };
 
+  // Match the accelerator syntax accepted by the desktop set-shortcuts handler.
+  const supportedKey = (key) => typeof key === "string" && key.includes("+")
+    && /^(?:Mod\+)?(?:Alt\+)?(?:Shift\+)?[A-Z0-9,./;`=-]$/.test(key);
   function chord(e) {
     const key = /^Key[A-Z]$/.test(e.code || "") ? e.code.slice(3)
       : /^Digit[0-9]$/.test(e.code || "") ? e.code.slice(5) : e.key.toUpperCase();
@@ -3096,5 +3100,11 @@
     updateConnectionChecks();
     if (view.drawer === "workbench" && selected === "tasks") void open(selected);
   });
+  if (desktop?.setShortcuts) {
+    // One unsupported binding saved by an older version would still block every subsequent menu update.
+    const saved = recall("freehand.keybindings", {});
+    const valid = Object.entries(saved).filter(([, key]) => supportedKey(key));
+    if (valid.length !== Object.keys(saved).length) keep("freehand.keybindings", Object.fromEntries(valid));
+  }
   syncKeys();
 })();
