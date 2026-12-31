@@ -255,6 +255,22 @@ def test_remapped_shortcut_replaces_default_and_handles_document_events(client, 
     assert not chrome_page.exceptions
 
 
+def test_open_folder_keeps_its_native_shortcut(client, chrome_page):
+    page = chrome_page
+    page.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
+        window.freehandDesktop = {platform: 'linux', setShortcuts: async keys => { window.menuKeys = keys; }};
+    """})
+    start(page, client, create(client))
+    page.eval("void openSettings('shortcuts')")
+    page.wait_for("Boolean(dialog.querySelector('.keys-button'))")
+    page.eval("""dialog.querySelectorAll('.keys-button')[0].click();
+        document.dispatchEvent(new KeyboardEvent('keydown', {key: 'o', code: 'KeyO', ctrlKey: true}))""")
+    assert page.eval("recall('freehand.keybindings', {})") == {}
+    page.eval("""dialog.querySelector('.keys-button').click();
+        document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Y', ctrlKey: true, shiftKey: true}))""")
+    assert page.eval("[menuKeys.new, menuKeys.switcher]") == ["Mod+Shift+Y", "Mod+K"]
+
+
 def test_sidebar_refresh_keeps_keyboard_focus(client, chrome_page):
     from test_no_project import record
     sid = create(client)

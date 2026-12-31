@@ -2797,6 +2797,7 @@
             if (!(e.altKey || e.ctrlKey || e.metaKey) || e.key.length !== 1
               || ["Mod+Q", "Mod+W", "Mod+R", "Mod+L", "Mod+T", "Mod+C", "Mod+V", "Mod+X", "Mod+Z", "Mod+A"]
                 .includes(combo)
+              || (desktop && combo === "Mod+O")  // Open Folder is a fixed File menu item.
               || Object.entries({ ...defaultKeys, ...bindings }).some(([k, v]) => k !== id && v === combo)) {
               toast("Choose a unique modified shortcut. Editing and system shortcuts are reserved.");
               bind.textContent = pretty(bindings[id] || fallback); return;
@@ -3084,6 +3085,13 @@
       label: label(s[0]), detail: settingsTab[s[0]] ? tr("Settings") : tr("Side panel"),
       run: () => open(s[0]),
     })) };
+  // Older versions allowed a second binding for Open Folder. Don't send it back to the menu on startup.
+  if (desktop) {
+    const saved = recall("freehand.keybindings", {});
+    if (Object.values(saved).includes("Mod+O")) {
+      keep("freehand.keybindings", Object.fromEntries(Object.entries(saved).filter(([, key]) => key !== "Mod+O")));
+    }
+  }
   const ready = applyAppearance();
   ready.then(refreshUpdate);
   addEventListener("freehand-language", () => {
