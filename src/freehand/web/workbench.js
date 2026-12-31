@@ -20,6 +20,18 @@
     const hint = $("new").querySelector("kbd");
     if (hint) hint.textContent = keys.new.replace("Mod+", MOD);
   };
+  function cleanShortcuts(allowed) {
+    const saved = recall("freehand.keybindings", {});
+    const reset = new Set(Object.keys(saved).filter(id => !Object.hasOwn(defaultKeys, id) || !allowed(saved[id])));
+    // Restoring one default can displace another shortcut, whose own default may also have been reused.
+    for (const id of reset) {
+      delete saved[id];
+      for (const [other, key] of Object.entries(saved)) {
+        if (key === defaultKeys[id]) reset.add(other);
+      }
+    }
+    if (reset.size) keep("freehand.keybindings", saved);
+  }
   let selected = "files";
   // a commit message being written outlives the Git panel being drawn again (a stage, an unstage, a refresh), one per
   // repository; it is let go once committed
@@ -3086,12 +3098,7 @@
       run: () => open(s[0]),
     })) };
   // Older versions allowed a second binding for Open Folder. Don't send it back to the menu on startup.
-  if (desktop) {
-    const saved = recall("freehand.keybindings", {});
-    if (Object.values(saved).includes("Mod+O")) {
-      keep("freehand.keybindings", Object.fromEntries(Object.entries(saved).filter(([, key]) => key !== "Mod+O")));
-    }
-  }
+  if (desktop) cleanShortcuts(key => key !== "Mod+O");
   const ready = applyAppearance();
   ready.then(refreshUpdate);
   addEventListener("freehand-language", () => {

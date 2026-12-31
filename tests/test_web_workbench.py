@@ -255,6 +255,20 @@ def test_remapped_shortcut_replaces_default_and_handles_document_events(client, 
     assert not chrome_page.exceptions
 
 
+def test_resetting_open_folder_frees_the_restored_defaults(client, chrome_page):
+    page = chrome_page
+    page.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
+        localStorage.setItem('freehand.keybindings', JSON.stringify({
+          settings: 'Mod+K', switcher: 'Mod+N', new: 'Mod+O', sidebar: 'Alt+9'
+        }));
+        window.freehandDesktop = {platform: 'win32', setShortcuts: async keys => { window.menuKeys = keys; }};
+    """})
+    start(page, client, create(client))
+    assert page.eval("recall('freehand.keybindings', {})") == {'sidebar': 'Alt+9'}
+    assert page.eval("[menuKeys.new, menuKeys.switcher, menuKeys.settings]") == ['Mod+N', 'Mod+K', 'Mod+,']
+    assert page.eval("new Set(Object.values(menuKeys)).size === Object.keys(menuKeys).length")
+
+
 def test_open_folder_keeps_its_native_shortcut(client, chrome_page):
     page = chrome_page
     page.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
