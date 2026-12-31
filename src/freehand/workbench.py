@@ -671,7 +671,17 @@ class Workbench:
             receipts = data.get("returns")
             if isinstance(receipts, dict):
                 for return_id, sid in receipts.items():
-                    controller = self.hub.controllers.get(sid) if isinstance(sid, str) else None
+                    if not isinstance(sid, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", sid):
+                        continue
+                    if not isinstance(return_id, str) or not re.fullmatch(r"[0-9a-f]{32}", return_id):
+                        continue
+                    # A retry can reach a restarted service before the conversation is opened.
+                    # Serialize with controller creation so it cannot load a return as we remove it.
+                    with self.hub.lock:
+                        controller = self.hub.controllers.get(sid)
+                        if controller is None:
+                            folder = session.sessions_dir() / sid / ".state" / "returns"
+                            (folder / f"{return_id}.json").unlink(missing_ok=True)
                     if controller is not None:
                         controller.acknowledge_return(return_id)
             return result
