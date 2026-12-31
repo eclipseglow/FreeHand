@@ -2207,7 +2207,7 @@ dialog:not(.settings):not(.rewind-dialog) .row .btn.danger:hover { background: c
   color: var(--ink); }
 #outbox .queue-model .name { display: inline-flex; align-items: center; gap: 5px; }
 #outbox .queue-model svg, #outbox .queue-model img { width: 14px; height: 14px; }
-/* Hidden ones take no room, so a long message keeps the whole line. Opening the message shows them without a pointer. */
+/* Hidden ones take no room, so a long message keeps the whole line. Opening it shows them without a pointer. */
 #outbox .queue-settings { display: inline-flex; flex: none; gap: 10px; }
 #outbox .queue-settings:empty,
 #outbox .queued:not(:hover, :focus-within, :has(details[open], [aria-haspopup][aria-expanded=true]))
