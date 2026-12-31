@@ -191,6 +191,22 @@ def test_more_terminals_than_fit_keep_the_one_in_use_in_sight_and_show_no_scroll
     assert not chrome_page.exceptions
 
 
+def test_unfocused_terminal_outlines_the_cursor_instead_of_filling_it(client, chrome_page):
+    page = chrome_page
+    start(page, client, create(client))
+    page.eval("freehandWorkbench.open('terminal')")
+    page.wait_for("!!document.querySelector('.term-tab') && !!document.querySelector('.terminal-screen .cursor')")
+    focus = "document.querySelector('.term-input').focus()"
+    style = "getComputedStyle(document.querySelector('.terminal-screen .cursor'))"
+    page.eval(focus)
+    filled = page.eval(style + ".backgroundColor")
+    page.eval("input.focus()")
+    assert page.eval(style + ".backgroundColor") == "rgba(0, 0, 0, 0)"
+    assert page.eval(style + ".outlineStyle") == "solid"
+    page.eval(focus)
+    assert page.eval(style + ".backgroundColor") == filled != "rgba(0, 0, 0, 0)"
+
+
 def test_terminal_does_not_send_model_messages_and_appearance_survives_reload(client, chrome_page):
     sid = create(client)
     start(chrome_page, client, sid)
