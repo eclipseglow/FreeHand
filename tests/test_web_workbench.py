@@ -196,15 +196,20 @@ def test_unfocused_terminal_outlines_the_cursor_instead_of_filling_it(client, ch
     start(page, client, create(client))
     page.eval("freehandWorkbench.open('terminal')")
     page.wait_for("!!document.querySelector('.term-tab') && !!document.querySelector('.terminal-screen .cursor')")
-    focus = "document.querySelector('.term-input').focus()"
-    style = "getComputedStyle(document.querySelector('.terminal-screen .cursor'))"
-    page.eval(focus)
-    filled = page.eval(style + ".backgroundColor")
-    page.eval("input.focus()")
-    assert page.eval(style + ".backgroundColor") == "rgba(0, 0, 0, 0)"
-    assert page.eval(style + ".outlineStyle") == "solid"
-    page.eval(focus)
-    assert page.eval(style + ".backgroundColor") == filled != "rgba(0, 0, 0, 0)"
+    # Sample the same cell in one task, before the next shell output can replace it.
+    result = page.eval("""(() => {
+        const term = document.querySelector('.term-input'), cell = document.querySelector('.terminal-screen .cursor');
+        cell.style.backgroundColor = 'rgb(48, 56, 64)';
+        cell.style.color = 'rgb(255, 0, 0)';
+        const style = getComputedStyle(cell);
+        term.focus();
+        const filled = style.backgroundColor;
+        input.focus();
+        const unfocused = [style.backgroundColor, style.outlineStyle];
+        term.focus();
+        return [filled, unfocused, style.backgroundColor, style.color];
+    })()""")
+    assert result == ["rgb(48, 56, 64)", ["rgba(0, 0, 0, 0)", "solid"], "rgb(48, 56, 64)", "rgb(255, 0, 0)"]
 
 
 def test_terminal_does_not_send_model_messages_and_appearance_survives_reload(client, chrome_page):
