@@ -347,7 +347,17 @@ def test_sent_message_font_tracks_the_composer_size(client, chrome_page):
     start(page, client, create(client))
     page.eval("log.replaceChildren(userNode({text: 'Hello'}, new Date()))")
     for size in (22, 14):
-        page.eval(f"document.documentElement.style.setProperty('--user-font-size', '{size}px')")
+        page.eval("void openSettings('appearance')")
+        page.wait_for("!!dialog.querySelector('select[aria-label=\"Font size\"]')")
+        page.eval(f"""window.sizeSelect = dialog.querySelector('select[aria-label="Font size"]');
+            sizeSelect.value = '{size}';
+            sizeSelect.dispatchEvent(new Event('change', {{bubbles: true}}));
+            dialog.close()""")
+        if size == 22:
+            page.call("Page.reload", {})
+            page.wait_for("!window.sizeSelect && document.readyState === 'complete' && typeof view !== 'undefined' "
+                          "&& !!view.state && getComputedStyle(input).fontSize === '22px'")
+            page.eval("log.replaceChildren(userNode({text: 'Hello'}, new Date()))")
         assert page.eval("getComputedStyle(document.querySelector('#log .you > .text')).fontSize") == f"{size}px"
         assert page.eval("getComputedStyle(input).fontSize") == f"{size}px"
 
