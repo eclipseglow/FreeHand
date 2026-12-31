@@ -394,6 +394,24 @@ UNPAIRED = re.compile(r"`tool_use` ids were found without `tool_result` blocks|N
                       r"not the same number of function calls and responses", re.I)
 
 
+def _limit_invalid_call_arguments(items: list[dict[str, Any]]) -> None:
+    """Bound malformed Responses arguments in history, not in the calls the agent will validate and run."""
+    for item in items:
+        if item.get("type") != "function_call":
+            continue
+        raw = item.get("arguments")
+        if not isinstance(raw, str) or len(raw) <= 4000:
+            continue
+        try:
+            json.loads(raw)
+        except json.JSONDecodeError:
+            # Even at 12 characters per escaped code point, the preview fits below the cutoff.
+            item["arguments"] = json.dumps({"_invalid_json_preview": raw[:256].rstrip(), "_original_chars": len(raw)})
+        except (ValueError, RecursionError):
+            # Python's integer and nesting limits do not imply invalid JSON in a saved transcript.
+            pass
+
+
 def invalid_arguments(name: str | None, args: Any) -> str | None:
     """Why a tool call cannot run as given, or None. Streamed tool inputs can arrive truncated or mistyped."""
     if not isinstance(args, dict):
@@ -1188,6 +1206,8 @@ class Agent:
         items = data["items"] if isinstance(data, dict) else data
         if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
             raise ValueError("expected {\"items\": [ {...}, ... ]}")
+        # Older sessions may already contain the full rejected call. Bound it before replay or compaction.
+        _limit_invalid_call_arguments(items)
         return items
 
     def _recover_turn(self) -> int:
@@ -2152,6 +2172,7 @@ class Agent:
                 # image, tool-pair or reasoning repair as an ordinary request, without paying for a new summary.
                 if rollback is None and self.edited_pending and exc.rejects_transcript_edit() and last_good.is_file():
                     self.items = json.loads(_osutil.read_text(last_good))["items"] + self._edit_tail
+                    _limit_invalid_call_arguments(self.items)
                     self._edit_tail = []
                     reason = f"HTTP {exc.status}" if exc.status in (400, 422) else "stream validation"
                     self.append_note(f"[harness] the API rejected your edited transcript ({reason}); "
@@ -2279,6 +2300,9 @@ class Agent:
             if progress is not None:
                 progress.observe(reply)
             response_start = len(self.items)
+            # The first checkpoint includes the entire batch, even calls that have not run yet.
+            if calls:
+                _limit_invalid_call_arguments(new_items)
             self.items.extend(new_items)
             if resp.get("status") == "incomplete":
                 self.notes.append(f"[harness] the model response was cut off: {json.dumps(resp.get('incomplete_details'))}")
