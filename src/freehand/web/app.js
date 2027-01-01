@@ -4704,7 +4704,7 @@ function saveDrafts({ accepted } = {}) {
     const edited = pending && draftsTouched.has(pending.key);
     const stored = JSON.parse(localStorage.getItem("freehand.drafts") || "{}");
     for (const key of draftsTouched) {
-      delete stored[key];  // Reinsert edits at the end: the cap below evicts in key order.
+      delete stored[key];  // Keep the edit order across saves.
       if (key in drafts) stored[key] = drafts[key];
     }
     draftsTouched.clear();
@@ -4714,8 +4714,7 @@ function saveDrafts({ accepted } = {}) {
       pending.savedText = [pending.text, drafts[pending.key]].filter(Boolean).join("\n\n");
       stored[pending.key] = pending.savedText;
     }
-    const keys = Object.keys(stored);
-    for (const key of keys.slice(0, Math.max(0, keys.length - 40))) delete stored[key];   // bounded
+    // The local service limits total bytes and reports save failures. Never evict another chat's unsent text.
     localStorage.setItem("freehand.drafts", JSON.stringify(stored));
     const withPending = (all, items) => items?.length
       ? { ...all, [pending.key]: [...items, ...(all[pending.key] || [])] } : all;

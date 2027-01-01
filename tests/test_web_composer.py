@@ -65,23 +65,24 @@ def test_browsing_sent_messages_preserves_the_saved_draft_until_edited(page, edi
     assert json.loads(workbench_state.read()["freehand.drafts"])[sid] == expected
 
 
-@pytest.mark.parametrize("reload_before_save", [False, True])
-def test_editing_the_oldest_draft_keeps_it_when_the_next_draft_is_saved(page, reload_before_save):
+@pytest.mark.parametrize("edit_first", [False, True])
+def test_saving_a_41st_draft_keeps_earlier_text_after_reload(page, edit_first):
     first = page.eval("draftKey()")
-    stored = {first: "first", **{f"chat-{i}": "older" for i in range(2, 41)}}
+    stored = {first: "first", **{f"chat-{i}": f"note {i}" for i in range(2, 41)}}
     page.eval(f"localStorage.setItem('freehand.drafts', JSON.stringify({json.dumps(stored)}))")
     assert page.eval("freehandStorage.flush()")
-    page.eval("setInput('just edited'); grow(); saveDrafts()")
-    assert page.eval("freehandStorage.flush()")
-    if reload_before_save:
-        page.navigate(page.eval("location.href"))
-        page.wait_for("input.value === 'just edited'")
+    page.navigate(page.eval("location.href"))
+    page.wait_for("input.value === 'first'")
+    if edit_first:
+        page.eval("setInput('just edited'); grow(); saveDrafts()")
+        stored[first] = "just edited"
     page.eval("drafts['chat-41'] = 'latest'; draftsTouched.add('chat-41'); saveDrafts()")
     assert page.eval("freehandStorage.flush()")
-    saved = json.loads(workbench_state.read()["freehand.drafts"])
-    assert len(saved) == 40
-    assert saved.get(first) == "just edited"
-    assert "chat-2" not in saved and saved["chat-41"] == "latest"
+    stored["chat-41"] = "latest"
+    assert json.loads(workbench_state.read()["freehand.drafts"]) == stored
+    page.navigate(page.eval("location.href"))
+    page.wait_for(f"input.value === '{stored[first]}'")
+    assert page.eval("drafts['chat-41']") == "latest"
 
 
 def paste_link(page, html, text, initial="", start=None):
