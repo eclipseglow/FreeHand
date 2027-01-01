@@ -81,7 +81,7 @@
 .data-table td, .data-table th { padding: 6px 10px; border: 1px solid var(--hair); text-align: left; max-width: 360px;
   overflow-wrap: anywhere; }
 .data-table th { background: var(--side); font-weight: 600; }
-.data-table tr:first-child th { position: sticky; top: 0; }
+.data-table tr:first-child { position: sticky; top: 0; }
 .wb-card { border: 1px solid var(--hair); border-radius: var(--radius-m); padding: 12px; display: flex;
   flex-direction: column; gap: 8px; }
 .workbench progress { width: 100%; accent-color: var(--ink); }
