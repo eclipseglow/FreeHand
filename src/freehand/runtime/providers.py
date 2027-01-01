@@ -1360,7 +1360,7 @@ class Chat:
                 err = chunk["error"] if isinstance(chunk["error"], dict) else {"message": str(chunk["error"])}
                 raise StreamFailure(err.get("code") or err.get("type"), json.dumps({"error": err}))
             model = chunk.get("model") or model
-            usage = as_dict(chunk.get("usage")) or usage
+            usage.update(as_dict(chunk.get("usage")))
             for choice in chunk.get("choices") or []:
                 if choice is None:
                     continue
