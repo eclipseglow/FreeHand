@@ -1368,7 +1368,8 @@
         const forget = button(tr("Delete…"), async () => {
           if (!await danger(tr("Delete for good?"),
             tr("“$1” and its history cannot be brought back. The files it changed stay as they are.",
-              s.title || s.id), tr("Delete"))) return;
+              s.title || s.id) + " " + tr("This does not clear the shared history of sent messages (↑)."),
+            tr("Delete"))) return;
           await post("purge", { id: s.id, confirm: s.id });
           discardDraft(s.id);
           await open("trash");

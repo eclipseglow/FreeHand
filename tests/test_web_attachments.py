@@ -390,6 +390,9 @@ def test_permanent_deletion_discards_only_the_trashed_conversations_draft(attach
     page.eval("void openSettings('trash')")
     page.wait_for("Boolean(dialog.querySelector('.card button.danger'))")
     click(page, "#dialog .card button.danger")
+    page.wait_for("Boolean(document.querySelector('dialog.stacked .btn.danger'))")
+    assert page.eval("document.querySelector('dialog.stacked').textContent.includes("
+                     "freehandI18n.tr('This does not clear the shared history of sent messages (↑).'))")
     click(page, "dialog.stacked .btn.danger")
     page.wait_for("Boolean(dialog.querySelector('.card.empty'))")
     assert page.eval("freehandStorage.flush()")
