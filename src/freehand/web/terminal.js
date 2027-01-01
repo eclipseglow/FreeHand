@@ -368,8 +368,9 @@
     let fg = a.fg, bg = a.bg;
     if (a.inverse !== cursor) { const f = fg; fg = bg || "var(--term-bg)"; bg = f || "var(--term-fg)"; }
     const parts = [];
-    if (fg) parts.push(`color:${fg}`);
-    if (bg) parts.push(`background:${bg}`);
+    // Focus can change without another render. Let CSS paint the cursor from its cell colors.
+    if (fg) parts.push(cursor ? `--cursor-fg:${fg}` : `color:${fg}`);
+    if (bg) parts.push(cursor ? `--cursor-bg:${bg}` : `background:${bg}`);
     if (a.bold) parts.push("font-weight:700");
     if (a.dim) parts.push("opacity:.65");
     if (a.italic) parts.push("font-style:italic");
