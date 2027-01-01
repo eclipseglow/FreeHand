@@ -177,6 +177,9 @@ def test_making_a_connection_the_default_moves_its_badge_and_says_so(page, monke
     page.eval(f"{toggle}.focus()")
     ui.key(page, "Enter")
     page.wait_for(f"{toggle}.getAttribute('aria-expanded') === 'true'")
+    assert page.eval(f"document.activeElement === {toggle}")
+    ui.key(page, "Tab")
+    assert page.eval(f"document.activeElement === {deepseek}.querySelector('.reveal')")
     assert page.eval(f"{deepseek}.querySelector('.reveal').textContent") == "Make default"
     page.eval(f"{deepseek}.querySelector('.reveal').click()")
     page.wait_for(f"{hero}.startsWith('DeepSeek')")

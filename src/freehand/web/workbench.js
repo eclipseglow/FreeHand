@@ -1619,6 +1619,9 @@
         line.addEventListener("click", (event) => {
           if (event.target.closest(".reveal")) return;
           modelsView.open = open ? null : p.id; modelsView.replacing = false; draw();
+          // draw replaces the focused toggle. Keep Tab on this row's next action.
+          const selector = `.model-conn[data-connection="${CSS.escape(p.id)}"] .what`;
+          body.querySelector(selector)?.focus({ preventScroll: true });
         });
         if (!open) return [line];
         line.classList.add("open");
