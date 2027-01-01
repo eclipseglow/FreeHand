@@ -130,6 +130,10 @@ def test_csv_row_numbers_scroll_with_their_data_below_the_fixed_header(preview):
         assert not detached
         assert current < first
     assert positions(0.25) == [heads, first, []]
+    assert page.eval("""(() => {
+      const header = document.querySelector('.data-table').rows[0].cells[1], box = header.getBoundingClientRect();
+      return document.elementFromPoint(box.left + 12, box.top + box.height / 2) === header;
+    })()""")
 
 
 def test_preview_default_and_context_actions(preview, launches):
