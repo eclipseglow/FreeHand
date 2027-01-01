@@ -86,19 +86,22 @@ def test_quota_ring_follows_the_shortest_window_when_periods_swap(client, chrome
     page = chrome_page
     start(page, client, wb.create(client))
     page.wait_for("!serviceLimits.asking")
-    page.eval("""(async () => {
+    rings = page.eval("""(async () => {
       const original = api;
       const windows = [{minutes: 300, used_percent: 91}, {minutes: 10080, used_percent: 13}];
       api = (path, body) => path === '/api/workbench/limits'
         ? {items: [{service: 'plan', state: 'ok', windows}]} : original(path, body);
+      const ring = () => $('service').querySelector('.quota-ring');
       await drawService('plan');
+      const before = ring()?.style.getPropertyValue('--left');
       [windows[0].minutes, windows[1].minutes] = [10080, 300];
       serviceLimits.at = 0;
       await drawService('plan', true);
       api = original;
+      // Read before a session update redraws the button with the real service.
+      return [before, ring()?.style.getPropertyValue('--left'), ring()?.classList.contains('low')];
     })()""")
-    assert page.eval("$('service').querySelector('.quota-ring').style.getPropertyValue('--left')") == "87"
-    assert not page.eval("Boolean($('service').querySelector('.low'))")
+    assert rings == ["9", "87", False]
 
 
 def test_settings_shows_the_conversations_connection_not_its_endpoint(client, chrome_page, monkeypatch):
