@@ -1588,10 +1588,9 @@
         const open = modelsView.open === p.id;
         const line = el("div", "card svc model-conn");
         line.dataset.connection = p.id;
-        line.tabIndex = 0;
-        line.setAttribute("role", "button");
-        line.setAttribute("aria-expanded", String(open));
-        const [tone, said] = state(p), what = el("div", "what"), sub = el("span", "svc-line");
+        const [tone, said] = state(p), what = el("button", "what"), sub = el("span", "svc-line");
+        what.type = "button";
+        what.setAttribute("aria-expanded", String(open));
         what.append(el("b", "raw", p.name));
         const shown = el("span", "svc-detail", nameOf(modelOf(p)));
         shown.title = modelOf(p);
@@ -1617,15 +1616,9 @@
         const chevron = icon("down");
         chevron.classList.add("chevron");
         line.append(chevron);
-        const toggleOpen = (event) => {
-          if (event.target.closest("button")) return;
+        line.addEventListener("click", (event) => {
+          if (event.target.closest(".reveal")) return;
           modelsView.open = open ? null : p.id; modelsView.replacing = false; draw();
-        };
-        line.addEventListener("click", toggleOpen);
-        line.addEventListener("keydown", (event) => {
-          if (event.target === line && (event.key === "Enter" || event.key === " ")) {
-            event.preventDefault(); toggleOpen(event);
-          }
         });
         if (!open) return [line];
         line.classList.add("open");
