@@ -1111,6 +1111,9 @@ def _merge_chat_usage(usage: dict[str, Any], update: dict[str, Any]) -> None:
                 target[key] = tokens
 
     counts(usage, update)
+    # Both names refer to the same counter. Prefer the nested value if a chunk supplies both.
+    if "prompt_cache_hit_tokens" in usage:
+        usage.setdefault("prompt_tokens_details", {})["cached_tokens"] = usage.pop("prompt_cache_hit_tokens")
     for key in ("prompt_tokens_details", "completion_tokens_details"):
         if key in update:
             counts(usage.setdefault(key, {}), as_dict(update[key]))

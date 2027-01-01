@@ -252,6 +252,20 @@ def test_later_chat_usage_only_replaces_counts_it_reports(tmp_path, monkeypatch,
     assert (agent.meta["input_tokens"], agent.meta["output_tokens"]) == expected
 
 
+@pytest.mark.parametrize("first, last, expected", [
+    ({"prompt_cache_hit_tokens": 3}, {"prompt_tokens_details": {"cached_tokens": 0}}, 0),
+    ({"prompt_tokens_details": {"cached_tokens": 3}}, {"prompt_cache_hit_tokens": 0}, 0),
+    ({"prompt_tokens_details": {"cached_tokens": 3}}, {"prompt_cache_hit_tokens": 5}, 5),
+    ({"prompt_cache_hit_tokens": 3}, {"prompt_tokens_details": {"cached_tokens": -1}}, 3),
+    ({}, {"prompt_cache_hit_tokens": 3, "prompt_tokens_details": {"cached_tokens": 0}}, 0),
+])
+def test_chat_stream_merges_both_names_for_cached_tokens(tmp_path, monkeypatch, first, last, expected):
+    stream = chat_events(HI, {**CHAT_STOP, "usage": {**CHAT_USAGE, **first}}, {"choices": [], "usage": last})
+    reply, agent, requests = ask(tmp_path, monkeypatch, "openai-chat", stream)
+    assert reply == ("replied", "hi") and requests == 1
+    assert agent.meta["cached_tokens"] == expected
+
+
 def test_chat_usage_keeps_cache_details_omitted_from_a_later_chunk(tmp_path, monkeypatch):
     usage = {**CHAT_USAGE, "prompt_tokens_details": {"cached_tokens": 3, "cache_write_tokens": 1}}
     last = {"choices": [], "usage": {"prompt_tokens_details": {"cache_write_tokens": 0}}}
