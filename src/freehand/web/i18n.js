@@ -1766,6 +1766,11 @@
     if (Object.hasOwn(messages, source)) return messages[source];
     const key = source.trim();
     if (key !== source && Object.hasOwn(messages, key)) return messages[key];
+    // toast() capitalizes copy confirmations. Keep the English source for the next language switch.
+    if (key.endsWith(" copied")) {
+      const label = key.toLowerCase();
+      if (Object.hasOwn(messages, label)) return cap(messages[label]);
+    }
     for (const [re, id, singular] of patterns) {
       const match = re.exec(key);
       if (!match) continue;
@@ -1879,7 +1884,7 @@
     document.documentElement.lang = code === "zh" ? "zh-CN" : code;
     const title = $("title");
     if (!view.state?.title && !title.isContentEditable) title.textContent = translate("New conversation");
-    title.title = translate("Rename (Enter or F2)");
+    localize(title, "title", title.title);
     title.dataset.archived = pack ? translate("Archived") : "archived";
     if (changed) {
       // Only refresh controls inside rendered Markdown, never walk or translate the author's prose.

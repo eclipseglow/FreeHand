@@ -67,9 +67,9 @@ def test_russian_title_tooltip_path_confirmation_and_undo_scope(client, chrome_p
     page = chrome_page
     (client.hub.cwd / "reports").mkdir()
     start(page, client, wb.create(client))
-    page.eval("freehandLanguage('ru')")
-    page.wait_for("document.documentElement.lang === 'ru'")
-    assert page.eval("$('title').title") == "Переименовать (Enter или F2)"
+    # The title belongs to the user, even when it happens to match a translated label.
+    page.eval("setState({...view.state, title: 'Settings'}); freehandLanguage('ru')")
+    assert page.eval("[$('title').textContent, $('title').title]") == ["Settings", "Переименовать (Enter или F2)"]
     page.eval("""navigator.clipboard.writeText = async text => { window.copiedPath = text; };
         freehandWorkbench.open('files')""")
     page.wait_for("!!document.querySelector('.file-row .folder')")
@@ -77,9 +77,15 @@ def test_russian_title_tooltip_path_confirmation_and_undo_scope(client, chrome_p
     copy_path = "[...document.querySelectorAll('.pop button')].find(b => b.textContent === 'Копировать путь')"
     page.wait_for(f"!!{copy_path}")
     page.eval(f"{copy_path}.click()")
-    page.wait_for("!!document.querySelector('.toast-message')")
+    toast = "document.querySelector('.toast-message')"
+    page.wait_for(f"{toast}?.textContent === 'Путь скопирован'")
     assert page.eval("window.copiedPath").endswith("reports")
-    assert page.eval("document.querySelector('.toast-message').textContent") == "Путь скопирован"
+    # Keep this notification visible and check that switching languages reuses its English source.
+    page.eval(f"{toast}.closest('.toast').dispatchEvent(new PointerEvent('pointerenter'))")
+    page.eval("freehandLanguage('en')")
+    assert page.eval(f"{toast}.textContent") == "Path copied"
+    page.eval("freehandLanguage('ru')")
+    assert page.eval(f"{toast}.textContent") == "Путь скопирован"
 
     page.eval("""showChanges(null, null, false, {label: 'Edit', patch: '',
         files: ['one', 'two'].map(path => ({path, status: 'M', added: 1, deleted: 0}))})""")

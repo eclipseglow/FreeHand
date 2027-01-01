@@ -415,7 +415,7 @@ async function copy(text, said = "copied", button = null) {
         button._copyOriginal = null;
       }, 1600);
       announce(said);
-    } else toast(freehandI18n.translate(said));
+    } else toast(said);
   } catch {
     toast("could not reach the clipboard");
   }
