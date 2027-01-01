@@ -7,7 +7,7 @@ import re
 import runpy
 import zlib
 
-from freehand import server
+from freehand import server, session
 import test_web_e2e as e2e
 import test_workbench as wb
 from test_web_workbench import start
@@ -66,9 +66,11 @@ def test_switch_languages_without_reloading_or_translating_content(client, chrom
 def test_russian_title_tooltip_path_confirmation_and_undo_scope(client, chrome_page):
     page = chrome_page
     (client.hub.cwd / "reports").mkdir()
-    start(page, client, wb.create(client))
+    sid = wb.create(client)
     # The title belongs to the user, even when it happens to match a translated label.
-    page.eval("setState({...view.state, title: 'Settings'}); freehandLanguage('ru')")
+    session.set_title(client.hub.controller(sid).dir, "Settings")
+    start(page, client, sid)
+    page.eval("freehandLanguage('ru')")
     assert page.eval("[$('title').textContent, $('title').title]") == ["Settings", "Переименовать (Enter или F2)"]
     page.eval("""navigator.clipboard.writeText = async text => { window.copiedPath = text; };
         freehandWorkbench.open('files')""")
