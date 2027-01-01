@@ -237,6 +237,9 @@ def test_an_answer_with_empty_events_or_odd_usage_is_kept(tmp_path, monkeypatch,
 
 
 @pytest.mark.parametrize("last, expected", [
+    ({"prompt_tokens": None, "completion_tokens": "invalid"}, (7, 2)),
+    ({"prompt_tokens": -1, "completion_tokens": "4"}, (7, 4)),
+    ({"prompt_tokens": False, "completion_tokens": -0.8}, (7, 2)),
     ({"total_tokens": 9}, (7, 2)),
     ({"prompt_tokens": 7}, (7, 2)),
     ({"completion_tokens": 3}, (7, 3)),
@@ -247,6 +250,15 @@ def test_later_chat_usage_only_replaces_counts_it_reports(tmp_path, monkeypatch,
     reply, agent, requests = ask(tmp_path, monkeypatch, "openai-chat", stream)
     assert reply == ("replied", "hi") and requests == 1
     assert (agent.meta["input_tokens"], agent.meta["output_tokens"]) == expected
+
+
+def test_chat_usage_keeps_cache_details_omitted_from_a_later_chunk(tmp_path, monkeypatch):
+    usage = {**CHAT_USAGE, "prompt_tokens_details": {"cached_tokens": 3, "cache_write_tokens": 1}}
+    last = {"choices": [], "usage": {"prompt_tokens_details": {"cache_write_tokens": 0}}}
+    stream = chat_events(HI, {**CHAT_STOP, "usage": usage}, last, {"choices": [], "usage": {"total_tokens": 9}})
+    reply, agent, requests = ask(tmp_path, monkeypatch, "openai-chat", stream)
+    assert reply == ("replied", "hi") and requests == 1
+    assert (agent.meta["cached_tokens"], agent.meta["cache_write_tokens"]) == (3, 0)
 
 
 @pytest.mark.parametrize("provider, answer", [
