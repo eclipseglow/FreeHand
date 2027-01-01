@@ -105,7 +105,7 @@ def test_switching_services_while_limits_load_fetches_the_latest_selection(clien
     page = chrome_page
     start(page, client, wb.create(client))
     page.wait_for("!serviceLimits.asking")
-    page.eval("""(async () => {
+    left = page.eval("""(async () => {
       const original = api;
       let release;
       api = (path, body) => {
@@ -118,8 +118,10 @@ def test_switching_services_while_limits_load_fetches_the_latest_selection(clien
       release({items: [{service: 'A', state: 'ok', windows: [{minutes: 300, used_percent: 90}]}]});
       await pending;
       api = original;
+      // Read before a session update redraws the button with the real service.
+      return $('service').querySelector('.quota-ring')?.style.getPropertyValue('--left');
     })()""")
-    assert page.eval("$('service').querySelector('.quota-ring')?.style.getPropertyValue('--left')") == "79"
+    assert left == "79"
 
 
 @pytest.mark.parametrize("existing", [False, True], ids=["new", "existing"])
