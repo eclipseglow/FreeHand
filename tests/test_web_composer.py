@@ -13,6 +13,58 @@ from freehand import session, workbench_state
 page = timeline.page
 
 
+def test_new_session_carries_the_text_and_image_draft_and_calls_on_open_once(page, tmp_path):
+    session.set_trust(tmp_path, True)
+    page.eval("""
+        const originalDraft = draftKey(), openedIds = [];
+        const imageURL = document.createElement('canvas').toDataURL();
+        view.images = [{name: 'draft.png', url: imageURL, data: imageURL.split(',')[1]}];
+        setInput('Unsent draft'); grow();
+    """)
+    assert page.eval("!view.session && hasDraft(originalDraft)")
+    assert page.eval("ensureSession(id => openedIds.push(id))")
+    sid = page.eval("view.session")
+    assert sid and page.eval("openedIds") == [sid]
+    assert page.eval("input.value") == "Unsent draft"
+    assert page.eval("view.images.length === 1 && view.images[0].url === imageURL")
+    assert page.eval("drafts[view.session] === input.value && draftImages[view.session][0].url === imageURL")
+    assert not page.eval("hasDraft(originalDraft)")
+
+
+def test_recalling_a_sent_message_in_an_empty_composer_leaves_no_draft_when_switching_chats(page):
+    sid = timeline.long_session(1)
+    page.eval(f"openSession('{sid}')")
+    ui.key(page, "ArrowUp")
+    assert page.eval("input.value") == "Question 0"
+    page.eval("clearSession()")
+    page.eval(f"openSession('{sid}')")
+    assert page.eval("input.value") == ""
+
+
+@pytest.mark.parametrize("edit, expected", [("typing", "Question 0 edited"), ("path", "Question 0 notes.md ")])
+def test_browsing_sent_messages_preserves_the_saved_draft_until_edited(page, edit, expected):
+    sid = timeline.long_session(1)
+    page.eval(f"openSession('{sid}')")
+    page.eval("setInput('unfinished', 0); grow(); saveDrafts()")
+    assert page.eval("freehandStorage.flush()")
+    ui.key(page, "ArrowUp")
+    assert page.eval("input.value") == "Question 0"
+    assert page.eval("saveDrafts(); freehandStorage.flush()")
+    assert json.loads(workbench_state.read()["freehand.drafts"])[sid] == "unfinished"
+
+    page.eval("window.__beforeReload = 1; location.reload()")
+    page.wait_for(f"!window.__beforeReload && typeof view !== 'undefined' && view.session === '{sid}'")
+    assert page.eval("input.value") == "unfinished"
+    page.eval("input.focus(); input.setSelectionRange(0, 0)")
+    ui.key(page, "ArrowUp")
+    if edit == "typing":
+        page.call("Input.insertText", {"text": " edited"})
+    else:
+        page.eval("insertPaths(['notes.md'])")
+    assert page.eval("saveDrafts(); freehandStorage.flush()")
+    assert json.loads(workbench_state.read()["freehand.drafts"])[sid] == expected
+
+
 @pytest.mark.parametrize("reload_before_save", [False, True])
 def test_editing_the_oldest_draft_keeps_it_when_the_next_draft_is_saved(page, reload_before_save):
     first = page.eval("draftKey()")
@@ -546,6 +598,21 @@ def test_a_long_queued_message_opens_across_the_row_and_can_be_folded_after_scro
     page.eval("$('outbox').scrollTop = $('outbox').scrollHeight")
     ui.click(page, ".queue-more")
     assert page.eval("[...document.querySelectorAll('#outbox .queued')].filter(n => !n.hidden).length") == 1
+
+
+@pytest.mark.parametrize("width", [390, 1000])
+def test_the_message_keeps_its_room_beside_send_now_and_a_long_model_name(page, queued_session, width):
+    page.set_viewport(width, 700)
+    queued_session.send("Look into the uploads. " * 12)
+    queued_session.configure("model", "example/claude-opus-5.6-extended-thinking-research-edition")
+    queued_session.send("Then the README. " * 12, mode="queue")
+    page.wait_for("view.waiting.length === 2")
+    previews = "[...document.querySelectorAll('#outbox .queue-preview')].map(n => n.clientWidth)"
+    assert page.eval(previews)[0] > 110
+    ui.click(page, ".queue-more")
+    assert min(page.eval(previews)) > (110 if width == 390 else 300)
+    assert page.eval("$('outbox').scrollWidth <= $('outbox').clientWidth")
+    assert page.eval("document.querySelector('#outbox .queue-model').title").endswith("research-edition")
 
 
 def test_queued_effort_follows_the_message_across_reload_and_composer_changes(page, queued_session):

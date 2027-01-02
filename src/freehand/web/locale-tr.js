@@ -1,4 +1,14 @@
 export default {
+  "This connection does not support side questions.": "Bu bağlantı ara soruları desteklemiyor.",
+  "Stopped after 2 minutes. The answer may be incomplete.": "2 dakika sonra durduruldu. Yanıt eksik olabilir.",
+  "The answer was cut off before it finished.": "Yanıt tamamlanmadan kesildi.",
+  "The model tried to use a tool instead of answering. Try rephrasing the question.":
+    "Model yanıt vermek yerine bir araç kullanmaya çalıştı. Soruyu farklı şekilde sormayı deneyin.",
+  "No answer was returned.": "Yanıt alınamadı.",
+  "Side question": "Ek soru",
+  "Side questions take text only.": "Ek sorular yalnızca metin içerebilir.",
+  "ask about the current context (separate request, tools disabled)":
+    "mevcut bağlam hakkında soru sor (ayrı istek, araçlar devre dışı)",
   "$1 d": "$1 g",
   "$1 turns · $2–$3 of $4": "$1 tur · $2–$3 / $4",
   "Turn $1: $2": "Tur $1: $2",
@@ -160,7 +170,9 @@ export default {
   "Add “$1”": "“$1” ekle",
   "Added": "Eklendi",
   "Additional folder added": "Ek klasör eklendi",
+  "Additional folder added; file access is off": "Ek klasör eklendi, dosya erişimi kapalı",
   "Additional folder removed": "Ek klasör kaldırıldı",
+  "Additional folder removed and file access revoked": "Ek klasör kaldırıldı ve dosya erişimi iptal edildi",
   "Additional folders": "Ek klasörler",
   "Additional folders…": "Ek klasörler…",
   "Address": "Adres",
@@ -577,6 +589,9 @@ export default {
   "Feedback added to draft": "Geri bildirim taslağa eklendi",
   "Fetch": "Getir",
   "Fewer providers": "Daha az sağlayıcı",
+  "File access allowed across this project": "Bu projenin tamamı için dosya erişimine izin verildi",
+  "File access allowed for this conversation": "Bu konuşma için dosya erişimine izin verildi",
+  "File access revoked": "Dosya erişimi iptal edildi",
   "File path copied": "Dosya yolu kopyalandı",
   "File preview": "Dosya önizlemesi",
   "File preview unavailable. Your selection has not changed.": "Dosya önizlemesi kullanılamıyor. Seçiminiz değişmedi.",
@@ -907,6 +922,10 @@ export default {
   "Nothing to go back to yet": "Henüz geri dönülecek bir yer yok",
   "Nothing to revert": "Geri alınacak değişiklik yok",
   "Nothing used on this plan in this period.": "Bu dönemde bu plan kapsamında kullanım olmadı.",
+  ["Nothing was committed: there are unresolved conflicts in $1. Resolve them, stage the files in the "
+    + "Git panel, then commit again."]:
+    "Hiçbir şey commit edilmedi: $1 içinde çözülmemiş çakışmalar var. Çakışmaları çözün, dosyaları Git "
+      + "panelinde hazırlama alanına ekleyin ve yeniden commit edin.",
   "Notifications": "Bildirimler",
   ["Notifications are blocked for this page: allow them in the browser's settings for this site, "
       + "then choose Notify again."]:
@@ -998,6 +1017,8 @@ export default {
   "Pinned": "Sabitlenenler",
   "Pinned to the top": "En üste sabitlendi",
   "Pinned to the top of the list": "Listenin en üstüne sabitlendi",
+  "Plain HTTP is not encrypted: others on the network could read your API key and messages.":
+    "HTTP şifrelenmez: ağdaki başkaları API anahtarınızı ve mesajlarınızı okuyabilir.",
   "Plan limits": "Plan sınırları",
   "Pop stash": "Stash kaydını uygula ve kaldır",
   "Press keys…": "Tuşlara basın…",
@@ -1144,6 +1165,9 @@ export default {
   "Reviewed ones leave this list; All still has them.":
     "İncelenenler bu listeden kaldırılır ancak Tümü bölümünde görünmeye devam eder.",
   "Rewind": "Geri sar",
+  "Rewound, but no saved context was found, so the model may still remember some of what came after this message.":
+    "Geri sarıldı, ancak kayıtlı bağlam bulunamadı; model bu mesajdan sonra gelenlerin bir "
+      + "kısmını hâlâ hatırlıyor olabilir.",
   "Rewound": "Geri sarıldı",
   "Room between lines of lists and messages": "Listelerin ve mesajların satır aralığı",
   "Run `gcloud auth application-default login`, and install freehand-ai[vertex].":
@@ -1347,6 +1371,8 @@ export default {
   "The conversation starts in a new folder on branch $1, from $2":
     "Sohbet, $2 temel alınarak oluşturulan $1 dalında, yeni bir klasörde başlar",
   "The conversation will go back to before this message.": "Sohbet bu mesajdan önceki haline dönecek.",
+  "The current branch changed. Review the branch and try again.":
+    "Geçerli branch değişti. Branch'i kontrol edip yeniden deneyin.",
   "The diff is long; only its beginning is shown.": "Fark çıktısı uzun olduğu için yalnızca başlangıcı gösteriliyor.",
   "The editor that Open in editor uses": "“Düzenleyicide aç” komutunun kullandığı düzenleyici",
   "The file checkpoint is still being saved. Only the conversation will be undone.":
@@ -1413,12 +1439,13 @@ export default {
     "Bu dosya ikili biçimde ya da metin kodlaması UTF-8 değil. Dosyayı indirin veya bir uygulamayla açın.",
   "This is the folder Freehand was opened in: it stays":
     "Bu klasör Freehand’in açıldığı klasör olduğu için kaldırılmaz",
-  ["This may increase your costs. Each suggestion sends recent messages to that conversation's model in "
-    + "a separate request, not included in its cost counter. Cancelling cannot undo tokens already billed. "
-    + "Suggestions never send themselves."]:
-    "Bu, maliyetlerinizi artırabilir. Her öneri için sohbetin son kısmı ayrı bir istekle ilgili sohbetin "
-      + "modeline gönderilir. Bu istek sohbetin maliyet sayacına dahil edilmez. İptal işlemi, zaten "
-      + "ücretlendirilmiş tokenların ücretini geri almaz. Öneriler hiçbir zaman kendiliğinden gönderilmez.",
+  ["Each suggestion sends the conversation to its model once more, in a separate request not included "
+    + "in its cost counter. Freehand sends it only when the prompt cache should cover most of it, and "
+    + "stops in a conversation where that fails. It can still add some cost. Suggestions never send themselves."]:
+    "Her öneri, konuşmayı modeline bir kez daha gönderir; bu, maliyet sayacına dahil olmayan ayrı bir "
+      + "istektir. Freehand bunu yalnızca istem önbelleğinin büyük bölümünü karşılaması beklendiğinde "
+      + "gönderir ve bunun gerçekleşmediği konuşmada önerileri durdurur. Yine de küçük bir maliyet "
+      + "oluşabilir. Öneriler asla kendiliğinden gönderilmez.",
   "This model inherits connection defaults. Empty output uses the runtime default.":
     "Bu model bağlantının varsayılan ayarlarını devralır. Çıktı alanı boş bırakılırsa çalışma "
       + "ortamının varsayılan değeri kullanılır.",
@@ -1464,6 +1491,8 @@ export default {
     "MCP sunucularının sunduğu araçlar. Model bu araçlara bash üzerinden freehand mcp komutuyla erişir.",
   "Trash": "Çöp kutusu",
   "Trash is empty.": "Çöp kutusu boş.",
+  "Retry compaction and continue": "Sıkıştırmayı tekrar dene ve devam et",
+  "Your messages are saved. Retrying may incur charges.": "Mesajlar kaydedildi. Tekrar denemek ücrete tabi olabilir.",
   "Try again": "Tekrar dene",
   "Turn on the models to list. Until then the picker shows everything the service offers.":
     "Listelemek istediğiniz modelleri etkinleştirin. O zamana kadar model seçicide hizmetin sunduğu "
@@ -1503,6 +1532,8 @@ export default {
     "CUSTOM_API_KEY gibi büyük harflerle yazılmış bir anahtar değişkeni kullanın.",
   "Use folder name": "Klasör adını kullan",
   "Use for new conversations": "Yeni sohbetlerde kullan",
+  "Use HTTPS for a host outside your own network: plain HTTP would send the API key unencrypted.":
+    "Kendi ağınızın dışındaki bir ana makine için HTTPS kullanın: HTTP, API anahtarını şifrelemeden gönderir.",
   "Use worktree": "Çalışma ağacı kullan",
   "Use your ChatGPT plan": "ChatGPT planınızı kullanın",
   ["Uses api_base, api_key_env, accounts and optional anthropic_api_base. Overrides the endpoint; "
@@ -1591,6 +1622,10 @@ export default {
   "Your model. Your files. Room to get things done.":
     "Modeliniz. Dosyalarınız. İşinizi rahatça yapabileceğiniz bir alan.",
   "Your resource's name, as it appears in its endpoint address.": "Kaynağınızın uç nokta adresinde görünen adı.",
+  ["Your shell took too long to start, so Freehand could not read the API keys set there. Save the key "
+    + "in Settings, or remove slow commands from your shell's startup files."]:
+    "Kabuğunuzun başlaması çok uzun sürdü, bu yüzden Freehand orada ayarlanan API anahtarlarını "
+      + "okuyamadı. Anahtarı Ayarlar'da kaydedin veya kabuğunuzun başlangıç dosyalarından yavaş komutları kaldırın.",
   "Your skills": "Becerileriniz",
   "Zoom in": "Yakınlaştır",
   "Zoom level": "Yakınlaştırma düzeyi",
@@ -1876,4 +1911,27 @@ export default {
   "Remove worktree?": "Çalışma ağacı kaldırılsın mı?",
   "Remove skill?": "Beceri kaldırılsın mı?",
   "restored": "Geri yüklendi",
+  "Ask a side question": "Ara soru sor",
+  "Ask about this conversation without interrupting it. The model answers from what it has already seen.":
+    "Bu konuşmayı bölmeden hakkında soru sorun. Model, daha önce gördüklerine dayanarak yanıt verir.",
+  "Temporary: not saved, and cleared when the page reloads": "Geçici: kaydedilmez, sayfa yenilendiğinde silinir",
+  "ask a side question without interrupting the model": "modeli bölmeden ara soru sor",
+  "Add files and more": "Dosya ve daha fazlasını ekle",
+  "Send now": "Şimdi gönder",
+  "Stop the current step and send the waiting messages now": "Geçerli adımı durdur ve bekleyen mesajları şimdi gönder",
+  "The model has read it already.": "Model bunu zaten okudu.",
+  "Previous slide": "Önceki slayt",
+  "Next slide": "Sonraki slayt",
+  "Hidden slide": "Gizli slayt",
+  "Formula without a saved result": "Kaydedilmiş sonucu olmayan formül",
+  "No slides to display": "Görüntülenecek slayt yok",
+  "Partial preview. Open the file in its app to see everything.":
+    "Kısmi önizleme. Tamamını görmek için dosyayı kendi uygulamasında açın.",
+  "Chart": "Grafik",
+  "Diagram": "Diyagram",
+  "Picture": "Resim",
+  "Embedded object": "Gömülü nesne",
+  "Shape": "Şekil",
+  "This document could not be previewed. Download it or open it with an app instead.":
+    "Bu belgenin önizlemesi gösterilemedi. Belgeyi indirin veya bir uygulamayla açın.",
 };

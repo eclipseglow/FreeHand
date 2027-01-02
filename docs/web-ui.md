@@ -10,8 +10,9 @@ add model tools, change messages, or introduce automatic agent workflows.
 - **Enter** sends a message; while working it steers the current task (live where the service supports it,
   otherwise at the next model step). **Cmd-Enter** on macOS, **Ctrl-Enter** elsewhere queues a separate follow-up
   until the current turn finishes. When idle, either sends immediately. **Shift-Enter** inserts a new line.
-  The shortcuts appear beside the composer. Queued text and images can be taken back before delivery;
-  stopping or a failed turn returns unstarted follow-ups to the input.
+  The shortcuts appear beside the composer. **Send now** stops the current reply or command and sends every message
+  waiting for the next step, in order; separate follow-ups keep waiting. Queued text and images can be taken back
+  before delivery; stopping or a failed turn returns unstarted follow-ups to the input.
 - Attach up to eight PNG, JPEG, GIF or WebP images per message, up to 20 MB each. The browser, desktop and
   terminal keep images within the 4 MB sending budget byte-for-byte. Larger images are optimized locally without
   changing the file on disk. Terminal resizing requires Python 3.11 or newer. On Python 3.10, use a smaller
@@ -32,6 +33,18 @@ add model tools, change messages, or introduce automatic agent workflows.
   the browser's page/zoom/print controls. The folder icon returns to the file browser.
 - Text/code use escaped source; Markdown can switch between
   **Source** and **Rendered**; PNG, JPEG, GIF and WebP use the existing image endpoint. HTML and SVG never run.
+- Word (.docx), Excel (.xlsx) and PowerPoint (.pptx) open as read-only previews laid out like the document. They are
+  drawn locally from the file: nothing is uploaded, and no macro, script or external link in the file is run or
+  fetched. Word shows pages at the document's paper size with its fonts, colours, lists, tables, pictures, headers,
+  footers and footnotes. Excel shows the grid with column letters, row numbers, cell and number formats, merged
+  cells, frozen panes, a formula bar and sheet tabs; it shows the values saved in the file and never recalculates,
+  and a formula with no saved value is shown as the formula. PowerPoint shows one slide at a time at its own
+  proportions, with a thumbnail rail, speaker notes and a mark on hidden slides; the arrow keys, Page Up, Page Down,
+  Home and End move between slides. Bar, line, area, pie, doughnut and scatter charts are drawn from the numbers
+  saved in the file. It is a preview, not the application: page breaks fall where the browser's fonts put them, and
+  SmartArt, other chart types, animations and EMF/WMF pictures appear as labelled placeholders or not at all. Legacy
+  .doc, .xls and .ppt files have no preview. Very large files are cut off with a notice (20,000 rows by 512 columns
+  per sheet, 30,000 paragraphs, 500 slides, six seconds of reading); open or download the original to see everything.
 - Preview tabs preserve their individual view and scroll position. Arrow keys move between tabs. **Refresh** rereads
   a file after it changes; closing a tab does not delete the file. At most twelve previews are kept in page memory.
 - Text previews accept UTF-8 up to 2 MB; image file previews are limited to 4 MB. Unsupported documents,
@@ -65,7 +78,10 @@ add model tools, change messages, or introduce automatic agent workflows.
   one in use ticked. During a conversation the composer returns to the bottom.
 - The side panel's tabs (Changes, Files, Git, Preview) are a segmented control in its header; Activity opens from the
   sidebar. Opened from the header, the panel shows the tab last chosen while it has something to show (Preview only
-  where a site was opened), else the conversation's changes, else its files. Empty tabs say what would be there.
+  where a site was opened), else the conversation's changes, else its files. On a project's start page, Files opens
+  an empty conversation and shows its folder without sending a message or calling a model. No project and a
+  preselected new worktree keep the explicit start button: browsing must not create a private folder, branch,
+  worktree, or run setup scripts. Empty tabs say what would be there.
   In Files, the folder is a path of steps; a row's ⋯ button (or a right-click) has its actions, and the ⋯ beside the
   path has the list's options and the folder's actions. A file opened from the list has a back button.
 - Preview has a browser's bar: reload, the address (a local one only), panel or phone width, and open in your
@@ -113,14 +129,21 @@ add model tools, change messages, or introduce automatic agent workflows.
 
 ## Composer and model picker
 
+- **+** in the composer attaches images or files, and opens the additional folders, a side question, skills and MCP
+  servers. Pasting or dropping files works as before, and `/` still lists every command.
+- In an open conversation, type `/btw QUESTION` to ask about it in the side panel, even during a turn. You can ask
+  follow-up questions there. They are not saved, and reloading the page clears them. Each one is a
+  [separate model request](usage.md) and may incur additional costs.
+
 - **Settings → General → Next question** optionally suggests your next message in grey after a reply. Off by
   default, with a cost warning: each suggestion is a separate model request. Only Tab or Right fills the editor,
   never sends. Clicking the hint only focuses the editor. Clearing the editor after accepting restores the same
-  suggestion, without another request.
+  suggestion, without another request. A suggestion is skipped when the
+  conversation's prompt cache should not cover most of the request.
   Escape explicitly dismisses it; attachments and IME composition also dismiss it. Switching sessions preserves
   already-generated suggestions: returning restores the cached result without another model request. Results are
   cached per completed turn, including failures and cancellations;
-  see [configuration](config.md#optional-next-question-suggestions-web-and-desktop).
+  see [configuration](config.md#optional-next-message-suggestions).
 
 - Images and text files attach their contents. Other desktop files (including spreadsheets and PDFs) appear as
   removable cards with a filename, type and size; macOS/Windows add a system thumbnail when available. They send

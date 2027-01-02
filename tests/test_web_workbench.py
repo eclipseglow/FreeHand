@@ -22,6 +22,20 @@ def start(page, client, sid):
     page.wait_for(f"view.session === {json.dumps(sid)} && Boolean(view.state) && Boolean(window.freehandWorkbench)")
 
 
+def test_settings_keeps_its_column_layout_while_closing(client, chrome_page):
+    page = chrome_page
+    page.set_viewport(420, 480)
+    start(page, client, create(client))
+    page.eval("void openSettings('appearance')")
+    page.wait_for("dialog.open && Boolean(dialog.querySelector('.page-head h2'))")
+    assert page.eval("""(() => {
+      const direction = () => getComputedStyle(dialog).flexDirection;
+      const open = direction();
+      dialog.querySelector('.settings-close').click();
+      return [open, dialog.open, direction()];
+    })()""") == ["column", False, "column"]
+
+
 def test_sidebar_updates_skip_translated_history(client, chrome_page):
     page = chrome_page
     start(page, client, create(client))
@@ -76,6 +90,41 @@ def test_closed_csv_preview_skips_localization_until_reopened(client, chrome_pag
     page.eval("previewFile(view.session, 'data.csv')")
     page.wait_for("$('drawer-title').textContent === '文件预览'")
     assert page.eval("document.querySelector('#drawer .data-table td').textContent") == 'sample'
+
+
+def test_git_filename_prefers_the_worktree_unless_only_the_index_changed(client, chrome_page):
+    page, cwd = chrome_page, client.hub.cwd
+    git(cwd, "init", "-b", "main")
+    for name in ("a.txt", "b.txt", "d.txt"):
+        (cwd / name).write_text("original\n")
+    git(cwd, "add", "a.txt", "b.txt", "d.txt")
+    git(cwd, "commit", "-m", "initial")
+    for name in ("a.txt", "b.txt"):
+        (cwd / name).write_text("staged\n")
+    git(cwd, "add", "a.txt", "b.txt")
+    (cwd / "b.txt").write_text("unstaged\n")
+    (cwd / "c.txt").write_text("created\n")
+    git(cwd, "add", "c.txt")
+    git(cwd, "rm", "d.txt")
+    start(page, client, create(client))
+    page.eval("freehandWorkbench.open('git')")
+    added = "document.querySelector('.git-patch .d-add .d-text')?.textContent.trim()"
+    page.wait_for("!!document.querySelector('.git-patch')")
+    assert page.eval(added) == "staged"
+
+    def select(name, selector=".file-name"):
+        page.eval(f"document.querySelector('.git-files [data-path=\"{name}\"] {selector}').click()")
+
+    select("b.txt")
+    page.wait_for(f"{added} === 'unstaged'")
+    select("b.txt", "button:last-child")  # The explicit Staged action still wins for a mixed file.
+    page.wait_for(f"{added} === 'staged'")
+    select("c.txt")
+    page.wait_for(f"{added} === 'created'")
+    select("d.txt")
+    page.wait_for("document.querySelector('.git-patch .d-del .d-text')?.textContent.trim() === 'original'")
+    select("a.txt")
+    page.wait_for(f"{added} === 'staged'")
 
 
 def test_workbench_panels_file_csv_git_and_safe_review(client, chrome_page):
@@ -191,6 +240,96 @@ def test_more_terminals_than_fit_keep_the_one_in_use_in_sight_and_show_no_scroll
     assert not chrome_page.exceptions
 
 
+def test_terminal_cursor_follows_focus_without_new_output(client, chrome_page):
+    page = chrome_page
+    start(page, client, create(client))
+    # Use the dock's own input and renderer, without a shell racing the focus changes.
+    colors = page.eval(r"""(() => {
+        const dock = $('termdock'), keys = dock.querySelector('.term-input');
+        dock.hidden = false;
+        const screen = new FreehandTerminal.Screen(2, 20);
+        screen.write('\x1b[38;2;210;180;90;48;2;65;43;21mAB\r');
+        FreehandTerminal.render(screen, dock.querySelector('.terminal-screen'));
+        const cell = dock.querySelector('.cursor');
+        const read = node => {
+            const style = getComputedStyle(node);
+            return [style.color, style.backgroundColor, style.outlineStyle];
+        };
+        keys.focus();
+        const block = read(cell);
+        input.focus();
+        const outline = read(cell), neighbor = read(cell.nextSibling);
+        keys.focus();
+        return [block, outline, neighbor, read(cell)];
+    })()""")
+    fg, bg = "rgb(210, 180, 90)", "rgb(65, 43, 21)"
+    block, outline, neighbor, refocused = colors
+    assert block == refocused == [bg, fg, "none"]
+    assert outline == [fg, "rgba(0, 0, 0, 0)", "solid"]
+    assert neighbor == [fg, bg, "none"]
+
+
+def test_terminal_fits_once_when_scrollbars_take_up_room(client, chrome_page):
+    page = chrome_page
+    start(page, client, create(client))
+    page.set_viewport(1400, 900)
+    # Windows scrollbars take room from the text; styling them gives every system in CI the same 17 px ones.
+    # The page's CSP refuses an inline <style>, so the rule goes in as a constructed sheet.
+    page.eval("""(() => {
+        const bars = new CSSStyleSheet();
+        bars.replaceSync('.terminal-screen::-webkit-scrollbar { width: 17px; height: 17px; }');
+        document.adoptedStyleSheets.push(bars);
+        window.testErrors = []; window.testFits = [];
+        addEventListener('error', event => testErrors.push(event.message));
+        const send = window.fetch;
+        window.fetch = (url, options) => {
+            const body = typeof options?.body === 'string' ? JSON.parse(options.body) : {};
+            if (body.action === 'resize') testFits.push([body.cols, body.rows]);
+            return send(url, options);
+        };
+        window.testSettle = async () => { for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame); };
+    })()""")
+    page.eval("freehandWorkbench.open('terminal')")
+    page.wait_for("Boolean(document.querySelector('.term-tab')) && !$('termdock').hidden")
+    wait_until(lambda: client.hub.workbench.terminals, what="a terminal")
+    term = next(iter(client.hub.workbench.terminals.values()))
+
+    # A width that whole columns fill exactly leaves no slack for the first vertical scrollbar.
+    page.eval("""(async () => {
+        const screen = document.querySelector('.terminal-screen'), probe = el('div', '', 'W'.repeat(10));
+        probe.style.cssText = 'position:absolute;visibility:hidden;width:max-content';
+        screen.append(probe);
+        const cell = probe.getBoundingClientRect().width / 10;
+        probe.remove();
+        $('termdock').style.width = `${Math.ceil(20 + 60 * cell)}px`;
+        await testSettle();
+        testErrors.length = testFits.length = 0;
+    })()""")
+    assert page.eval("(s => s.scrollHeight <= s.clientHeight)(document.querySelector('.terminal-screen'))")
+    term.write("printf 'row-%s\\n' " + " ".join(map(str, range(60))) + "\n")
+    page.wait_for("[...document.querySelectorAll('.terminal-screen > div')]"
+                  ".some(row => row.textContent.trim() === 'row-59')")
+    page.eval("testSettle()")
+    assert page.eval("""(s => ({scrolls: s.scrollHeight > s.clientHeight, bar: s.offsetWidth - s.clientWidth,
+        wide: s.scrollWidth > s.clientWidth}))(document.querySelector('.terminal-screen'))""") == {
+            "scrolls": True, "bar": 17, "wide": False}
+    assert page.eval("[testErrors, testFits]") == [[], []]
+
+    # A window made narrower is fitted once, not first to the room left by a passing horizontal scrollbar.
+    page.eval("$('termdock').style.width = ''; testSettle()")
+    refitted = []
+    for width in range(1380, 1180, -20):
+        page.eval("testFits.length = 0")
+        page.set_viewport(width, 900)
+        page.eval("testSettle()")
+        fits = page.eval("testFits")
+        if len(fits) != 1:
+            refitted.append((width, fits))
+    assert refitted == []
+    assert page.eval("testErrors") == []
+    assert not page.exceptions
+
+
 def test_terminal_does_not_send_model_messages_and_appearance_survives_reload(client, chrome_page):
     sid = create(client)
     start(chrome_page, client, sid)
@@ -242,6 +381,19 @@ def test_native_and_page_search_use_the_same_switcher():
     assert 'else if (name === "find") commandPalette();' in native
 
 
+def test_closing_settings_cancels_shortcut_recording(client, chrome_page):
+    page = chrome_page
+    start(page, client, create(client))
+    page.eval("void openSettings('shortcuts')")
+    page.wait_for("Boolean(dialog.querySelector('.keys-button'))")
+    page.eval("dialog.querySelector('.keys-button').click(); dialog.querySelector('.settings-close').click()")
+    page.wait_for("!dialog.open")
+    assert page.eval("""input.focus(); input.dispatchEvent(new KeyboardEvent('keydown',
+        {key: 'a', code: 'KeyA', bubbles: true, cancelable: true}))""")
+    page.eval("document.dispatchEvent(new KeyboardEvent('keydown', {key:'k', code:'KeyK', ctrlKey:true}))")
+    page.wait_for("Boolean(dialog.querySelector('.palette-search'))")
+
+
 def test_remapped_shortcut_replaces_default_and_handles_document_events(client, chrome_page):
     sid = create(client)
     start(chrome_page, client, sid)
@@ -253,6 +405,36 @@ def test_remapped_shortcut_replaces_default_and_handles_document_events(client, 
                      "{key:'9',code:'Digit9',altKey:true,bubbles:true}))")
     chrome_page.wait_for("dialog.open && Boolean(dialog.querySelector('.palette-search'))")
     assert not chrome_page.exceptions
+
+
+def test_resetting_open_folder_frees_the_restored_defaults(client, chrome_page):
+    page = chrome_page
+    page.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
+        localStorage.setItem('freehand.keybindings', JSON.stringify({
+          settings: 'Mod+K', switcher: 'Mod+N', new: 'Mod+O', sidebar: 'Alt+9'
+        }));
+        window.freehandDesktop = {platform: 'win32', setShortcuts: async keys => { window.menuKeys = keys; }};
+    """})
+    start(page, client, create(client))
+    assert page.eval("recall('freehand.keybindings', {})") == {'sidebar': 'Alt+9'}
+    assert page.eval("[menuKeys.new, menuKeys.switcher, menuKeys.settings]") == ['Mod+N', 'Mod+K', 'Mod+,']
+    assert page.eval("new Set(Object.values(menuKeys)).size === Object.keys(menuKeys).length")
+
+
+def test_open_folder_keeps_its_native_shortcut(client, chrome_page):
+    page = chrome_page
+    page.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
+        window.freehandDesktop = {platform: 'linux', setShortcuts: async keys => { window.menuKeys = keys; }};
+    """})
+    start(page, client, create(client))
+    page.eval("void openSettings('shortcuts')")
+    page.wait_for("Boolean(dialog.querySelector('.keys-button'))")
+    page.eval("""dialog.querySelectorAll('.keys-button')[0].click();
+        document.dispatchEvent(new KeyboardEvent('keydown', {key: 'o', code: 'KeyO', ctrlKey: true}))""")
+    assert page.eval("recall('freehand.keybindings', {})") == {}
+    page.eval("""dialog.querySelector('.keys-button').click();
+        document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Y', ctrlKey: true, shiftKey: true}))""")
+    assert page.eval("[menuKeys.new, menuKeys.switcher]") == ["Mod+Shift+Y", "Mod+K"]
 
 
 def test_sidebar_refresh_keeps_keyboard_focus(client, chrome_page):
@@ -340,6 +522,43 @@ def test_history_opened_during_a_commit_shows_the_new_commit(client, chrome_page
     assert page.eval("document.querySelector('.commit-row').textContent").endswith("second")
     page.eval("document.querySelector('.git-tabs [data-name=Changes]').click()")
     assert page.eval("document.querySelector('.git-files').textContent.includes('Nothing to commit')")
+
+
+def test_sent_message_font_tracks_the_composer_size(client, chrome_page):
+    page = chrome_page
+    sid = create(client)
+    chat = client.hub.controller(sid)
+    chat.agent.journal("user", text="Hello")
+    chat.agent.journal("assistant", text="Hi")
+    chat.mine()
+    start(page, client, sid)
+
+    def sizes():
+        page.wait_for("!!document.querySelector('#log .say')")
+        return page.eval("['#input', '#log .you > .text', '#log .say']"
+                         ".map(s => getComputedStyle(document.querySelector(s)).fontSize)")
+
+    def choose(px):
+        page.eval("void openSettings('appearance')")
+        control = ("[...dialog.querySelectorAll('select')]"
+                   ".find(s => s.ariaLabel === freehandI18n.translate('Font size'))")
+        page.wait_for(f"Boolean({control})")
+        page.eval(f"""(() => {{
+            const size = {control};
+            size.value = '{px}';
+            size.dispatchEvent(new Event('change', {{bubbles: true}}));
+            dialog.close();
+        }})()""")
+
+    assert sizes() == ["14px"] * 3
+    choose(22)
+    assert sizes() == ["22px"] * 3
+    before = page.eval("performance.timeOrigin")
+    page.call("Page.reload")
+    page.wait_for(f"performance.timeOrigin !== {before}")
+    assert sizes() == ["22px"] * 3
+    choose(14)
+    assert sizes() == ["14px"] * 3
 
 
 def test_overview_commits_shows_the_branch_and_settings_is_one_window(client, chrome_page):
@@ -462,6 +681,32 @@ def test_late_git_patches_do_not_replace_the_last_file_or_commit(client, chrome_
         assert page.eval("document.querySelector('.git-files .on').dataset.path") == "b.txt"
 
 
+def test_staged_rename_diff_shows_only_the_edited_line(client, chrome_page):
+    sid = create(client)
+    cwd = client.hub.cwd
+    git(cwd, "init", "-b", "main")
+    original = "first line\nsecond line\npending\nlast line\n"
+    (cwd / "old.txt").write_text(original)
+    git(cwd, "add", "old.txt")
+    git(cwd, "commit", "-m", "initial")
+    git(cwd, "mv", "old.txt", "new.txt")
+    (cwd / "new.txt").write_text(original.replace("pending", "approved"))
+    git(cwd, "add", "new.txt")
+
+    start(chrome_page, client, sid)
+    chrome_page.eval("freehandWorkbench.open('git')")
+    rename = '.git-files [data-path="new.txt"]'
+    chrome_page.wait_for(f"Boolean(document.querySelector('{rename} .st-R'))")
+    chrome_page.wait_for("Boolean(document.querySelector('.git-patch'))")
+    chrome_page.eval(f"document.querySelector('{rename} .file-name + button').click()")
+    chrome_page.wait_for("Boolean(document.querySelector('.git-patch .d-add'))")
+    assert chrome_page.eval("[...document.querySelectorAll('.git-patch .d-note')].map(e => e.textContent)") == [
+        "rename from old.txt", "rename to new.txt"]
+    changes = chrome_page.eval("""[...document.querySelectorAll('.git-patch .d-add, .git-patch .d-del')]
+        .map(row => [row.className, row.querySelector('.d-text').textContent])""")
+    assert changes == [["d-del", "pending"], ["d-add", "approved"]]
+
+
 def test_unstage_a_rename_restores_both_paths_and_keeps_other_files_staged(client, chrome_page):
     sid = create(client)
     cwd = client.hub.cwd
@@ -545,6 +790,166 @@ def test_a_commit_message_being_written_survives_staging_and_goes_once_committed
     chrome_page.eval("freehandWorkbench.open('git')")
     chrome_page.wait_for(f"Boolean({field})")
     assert chrome_page.eval(f"{field}.querySelector('input, textarea').value") == ""      # committed: let go
+    assert not chrome_page.exceptions
+
+
+def test_files_on_the_project_start_page_preserves_the_draft_without_a_model_call(client, chrome_page):
+    cwd = client.hub.cwd
+    (cwd / "src").mkdir()
+    (cwd / "src" / "app.js").write_text("export const one = 1;\n")
+    (cwd / "README.md").write_text("# Already here\n")
+    chrome_page.navigate(server.address(client.httpd, client.hub))
+    chrome_page.wait_for("Boolean(view.overview) && view.session === null && "
+                         f"view.cwd === {json.dumps(str(cwd))}")
+    chrome_page.eval("setInput('Keep this start-page draft'); "
+                     "attach([new File(['attachment contents'], 'notes.txt', {type:'text/plain'})])")
+    chrome_page.wait_for("view.files.length === 1")
+    chrome_page.eval("freehandPanels.openPanel('files')")
+    chrome_page.wait_for("Boolean(view.session) && Boolean(document.querySelector('#drawer .file-row'))")
+    sid = chrome_page.eval("view.session")
+    assert chrome_page.eval("input.value") == "Keep this start-page draft"
+    assert chrome_page.eval("view.files[0].text") == "attachment contents"
+    assert chrome_page.eval("draftKey()") == sid
+    assert not chrome_page.eval("Object.keys(drafts).some(k => k.startsWith('new:'))")
+    assert client.request(f"/api/sessions/{sid}")[1]["history"] == []
+    assert client.hub.controller(sid).agent.meta["model_calls"] == 0
+    names = chrome_page.eval("[...document.querySelectorAll('#drawer .file-row .file-name')]"
+                             ".map(b => b.textContent.trim())")
+    assert names == ["src", "README.md"]
+    chrome_page.eval("[...document.querySelectorAll('#drawer .file-row .file-name')]"
+                     ".find(b => b.textContent.trim() === 'README.md').click()")
+    chrome_page.wait_for("document.querySelector('.preview-markdown')?.textContent.includes('Already here')")
+    assert client.hub.controller(sid).agent.meta["model_calls"] == 0
+    assert not chrome_page.exceptions
+
+
+def test_repeated_files_clicks_share_one_empty_session(client, chrome_page):
+    (client.hub.cwd / "README.md").write_text("# Already here\n")
+    chrome_page.navigate(server.address(client.httpd, client.hub))
+    chrome_page.wait_for("Boolean(view.overview) && view.session === null && Boolean(view.cwd)")
+    # Hold the create response so several real tab clicks arrive before the first session exists.
+    chrome_page.eval("""(() => {
+      window.originalFetch = window.fetch;
+      window.sessionCreates = 0;
+      window.releaseSessionCreate = null;
+      window.fetch = (path, options) => {
+        if (path === '/api/sessions' && options?.method === 'POST') {
+          sessionCreates++;
+          return new Promise((resolve, reject) => {
+            window.releaseSessionCreate = () => originalFetch(path, options).then(resolve, reject);
+          });
+        }
+        return originalFetch(path, options);
+      };
+    })()""")
+    chrome_page.eval("""(() => {
+      freehandPanels.openPanel('files');
+      document.querySelector('.drawer-tabs [data-panel=files]').click();
+      document.querySelector('.workspace-menu').click();
+      [...document.querySelectorAll('.workspace-overview button')].find(b => b.textContent.trim() === 'Files').click();
+    })()""")
+    chrome_page.wait_for("sessionCreates === 1 && Boolean(window.releaseSessionCreate)")
+    chrome_page.eval("releaseSessionCreate()")
+    chrome_page.wait_for("Boolean(view.session) && Boolean(document.querySelector('#drawer .file-row'))")
+    chrome_page.eval("freehandPanels.openPanel('files'); freehandPanels.openPanel('files')")
+    chrome_page.wait_for("Boolean(document.querySelector('#drawer .file-row'))")
+    sid = chrome_page.eval("view.session")
+    assert chrome_page.eval("sessionCreates") == 1
+    assert len(client.hub.controllers) == 1
+    assert client.hub.controller(sid).agent.meta["model_calls"] == 0
+    assert not chrome_page.exceptions
+
+
+def test_files_after_switch_does_not_wait_for_previous_project(client, chrome_page, tmp_path):
+    from browser_ui import click
+
+    other = tmp_path / 'second'
+    other.mkdir()
+    (other / 'second.md').write_text('B')
+    session.set_trust(other, True)
+    page = chrome_page
+    page.navigate(server.address(client.httpd, client.hub))
+    page.wait_for('Boolean(view.overview) && !view.session && Boolean(view.cwd)')
+    page.eval('''(() => {
+      const send = window.fetch;
+      window.projects = [];
+      window.fetch = async (path, options) => {
+        if (path === '/api/sessions' && options?.method === 'POST') {
+          projects.push(JSON.parse(options.body).cwd);
+          if (projects.length === 1) {
+            await new Promise(r => window.releaseFirst = r);
+            const response = await send(path, options);
+            window.firstDone = true;
+            return response;
+          }
+        }
+        return send(path, options);
+      };
+    })()''')
+    click(page, '.panel-toggle')
+    page.wait_for('!!window.releaseFirst')
+    page.eval(f'openFolder({json.dumps(str(other))})')
+    page.wait_for(f'view.cwd === {json.dumps(str(other))} && !view.opening')
+    page.eval("setInput('second draft')")
+    click(page, '.panel-toggle')
+    page.wait_for("Boolean(view.session) && $('drawer').textContent.includes('second.md')")
+    sid = page.eval('view.session')
+    page.eval('releaseFirst()')
+    page.wait_for('!!window.firstDone')
+    assert page.eval('projects') == [str(client.hub.cwd), str(other)]
+    state = page.eval("[view.session, view.cwd, input.value, $('drawer').hidden]")
+    assert state == [sid, str(other), 'second draft', False]
+    assert client.hub.controller(sid).agent.meta['model_calls'] == 0
+
+
+def test_only_the_latest_pending_files_click_draws_the_drawer(client, chrome_page):
+    (client.hub.cwd / "README.md").write_text("# Already here\n")
+    chrome_page.navigate(server.address(client.httpd, client.hub))
+    chrome_page.wait_for("Boolean(view.overview) && view.session === null && Boolean(view.cwd)")
+    chrome_page.eval("""(() => {
+      window.originalFetch = window.fetch;
+      window.releaseSessionCreate = null;
+      window.fetch = (path, options) => {
+        if (path === '/api/sessions' && options?.method === 'POST') {
+          return new Promise((resolve, reject) => {
+            window.releaseSessionCreate = () => originalFetch(path, options).then(resolve, reject);
+          });
+        }
+        return originalFetch(path, options);
+      };
+    })()""")
+    chrome_page.eval("void freehandPanels.openPanel('files')")
+    chrome_page.wait_for("Boolean(window.releaseSessionCreate)")
+    # A newer explicit start flows through the same pending creation but must be the one left open.
+    chrome_page.eval("view.nextWorktree = {branch:'freehand/from-files', base:'main'}; "
+                     "void freehandPanels.openPanel('files')")
+    chrome_page.wait_for("Boolean(document.querySelector('#drawer .panel-empty'))")
+    chrome_page.eval("view.nextWorktree = null; releaseSessionCreate()")
+    chrome_page.wait_for("Boolean(view.session)")
+    chrome_page.eval("new Promise(resolve => setTimeout(resolve, 100))")
+    assert chrome_page.eval("Boolean(document.querySelector('#drawer .panel-empty'))")
+    assert chrome_page.eval("document.querySelector('#drawer .workbench').dataset.section") == "files"
+    assert len(client.hub.controllers) == 1
+    assert not chrome_page.exceptions
+
+
+def test_files_keeps_explicit_start_for_no_project_and_a_preselected_worktree(client, chrome_page):
+    chrome_page.navigate(server.address(client.httpd, client.hub))
+    chrome_page.wait_for("Boolean(view.overview) && view.session === null && Boolean(view.cwd)")
+    chrome_page.eval("view.nextWorktree = {branch:'freehand/from-files', base:'main'}")
+    chrome_page.eval("freehandPanels.openPanel('files')")
+    chrome_page.wait_for("Boolean(document.querySelector('#drawer .panel-empty'))")
+    assert chrome_page.eval("view.session") is None
+    assert chrome_page.eval("view.nextWorktree.branch") == "freehand/from-files"
+    assert not client.hub.controllers
+    assert chrome_page.eval("document.querySelector('#drawer .panel-empty button').textContent") == \
+        "Start a conversation"
+    chrome_page.eval("void openFolder(null)")
+    chrome_page.wait_for("view.cwd === null && view.session === null")
+    chrome_page.eval("freehandPanels.openPanel('files')")
+    chrome_page.wait_for("Boolean(document.querySelector('#drawer .panel-empty'))")
+    assert chrome_page.eval("view.session") is None
+    assert not client.hub.controllers
     assert not chrome_page.exceptions
 
 
@@ -904,3 +1309,47 @@ def test_git_names_an_untracked_file_as_a_person_would_and_offers_the_commit_onc
     chrome_page.wait_for(f"{commit}?.classList.contains('ink')")
     assert chrome_page.eval("document.querySelector('.git-files .git-st').textContent") == "A"
     assert not chrome_page.exceptions
+
+
+def test_resetting_unsupported_key_frees_the_restored_defaults(client, chrome_page):
+    page = chrome_page
+    page.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
+        localStorage.setItem('freehand.keybindings', JSON.stringify({
+          settings: 'Mod+K', switcher: 'Mod+N', new: 'Mod+]', sidebar: 'Alt+9'
+        }));
+        window.freehandDesktop = {platform: 'win32', setShortcuts: async keys => { window.menuKeys = keys; }};
+    """})
+    start(page, client, create(client))
+    assert page.eval("recall('freehand.keybindings', {})") == {'sidebar': 'Alt+9'}
+    assert page.eval("[menuKeys.new, menuKeys.switcher, menuKeys.settings]") == ['Mod+N', 'Mod+K', 'Mod+,']
+    assert page.eval("new Set(Object.values(menuKeys)).size === Object.keys(menuKeys).length")
+
+
+def test_saved_menu_bindings_preserve_swaps_but_not_duplicates_or_reserved_keys(client, chrome_page):
+    page = chrome_page
+    page.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
+        localStorage.setItem('freehand.keybindings', JSON.stringify({
+          new: 'Mod+K', settings: 'Mod+Q', sidebar: 'Alt+9', tasks: 'Alt+9', files: 'Alt+2', git: 'Alt+1'
+        }));
+        window.freehandDesktop = {platform: 'win32', setShortcuts: async keys => { window.menuKeys = keys; }};
+    """})
+    start(page, client, create(client))
+    assert page.eval("recall('freehand.keybindings', {})") == {'sidebar': 'Alt+9', 'files': 'Alt+2', 'git': 'Alt+1'}
+    assert page.eval("[menuKeys.new, menuKeys.settings, menuKeys.tasks]") == ['Mod+N', 'Mod+,', 'Alt+4']
+    assert page.eval("new Set(Object.values(menuKeys)).size === Object.keys(menuKeys).length")
+
+
+def test_unsupported_shortcut_does_not_block_the_next_menu_update(client, chrome_page):
+    page = chrome_page
+    page.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
+        window.freehandDesktop = {platform: 'linux', setShortcuts: async keys => { window.menuKeys = keys; }};
+    """})
+    start(page, client, create(client))
+    page.eval("void openSettings('shortcuts')")
+    page.wait_for("Boolean(dialog.querySelector('.keys-button'))")
+    page.eval("""dialog.querySelectorAll('.keys-button')[1].click();
+        document.dispatchEvent(new KeyboardEvent('keydown', {key: ']', code: 'BracketRight', ctrlKey: true}))""")
+    assert page.eval("recall('freehand.keybindings', {})") == {}
+    page.eval("""dialog.querySelector('.keys-button').click();
+        document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Y', ctrlKey: true, shiftKey: true}))""")
+    assert page.eval("[menuKeys.new, menuKeys.switcher]") == ["Mod+Shift+Y", "Mod+K"]

@@ -18,12 +18,15 @@ const DEVELOPMENT = !app.isPackaged || Boolean(require("./package.json").freehan
 const SMOKE = process.env.FREEHAND_DESKTOP_SMOKE === "1";   // load the page, report, quit: for checking a build
 const recovery = require("./recovery");
 const { createNotices } = require("./notice");
+const { loginShellEnvironment, mergeShellEnvironment } = require("./shellenv");
 const SCRIPTS = "https://raw.githubusercontent.com/microsoft/FreeHand/main";
 const INSTALL = process.platform === "win32" ? ".\\install.ps1 (in the Windows Beta source folder)"
   : `curl -LsSf ${SCRIPTS}/install.sh | sh`;
 let win = null, tray = null, quittingFully = false;
 let unseenTurns = 0, taskbarArt;
 let serviceBin = null, restarting = null, serviceStale = false;
+let serviceEnv = process.env;                        // the child service gets the login shell's missing exports
+let shellTimedOut = false;                            // said once, on the first page
 let address = null;                                   // the page's address, token included
 let allowedOrigin = null;                             // updated whenever keepServer starts a server on a new port
 
@@ -95,7 +98,7 @@ function startServer(bin) {
     let out = "", err = "";
     // windowsHide: the CLI is a console program, and Windows would otherwise open a console window for it.
     const run = spawn(bin, ["web", "--background"],
-      { cwd: lastFolder(), stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+      { cwd: lastFolder(), env: serviceEnv, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     const timer = setTimeout(() => { run.kill();
       reject(new Error("Local service startup timed out (45 seconds).")); }, 45000);
     run.on("error", (error) => { clearTimeout(timer); reject(error); });
@@ -148,6 +151,16 @@ function keepServer(bin) {
       }
     } finally { checking = false; }
   }, 60_000);
+}
+
+function showShellTimeout() {
+  if (!win || !shellTimedOut) return;
+  shellTimedOut = false;
+  const message = "Your shell took too long to start, so Freehand could not read the API keys set there. "
+    + "Save the key in Settings, or remove slow commands from your shell's startup files.";
+  win.webContents.executeJavaScript(`notice(window.freehandI18n?.translate(${JSON.stringify(message)})
+    ?? ${JSON.stringify(message)});`)
+    .catch(() => {});
 }
 
 function showServiceUpdate() {
@@ -421,6 +434,7 @@ function createWindow(url) {
     win.webContents.once("did-fail-load", reveal);
   }
   win.webContents.on("did-finish-load", showServiceUpdate);
+  win.webContents.on("did-finish-load", showShellTimeout);
   win.loadURL(url);
   win.webContents.on("did-navigate-in-page", (_event, target, isMainFrame) => {
     if (isMainFrame) {
@@ -555,15 +569,45 @@ async function callService(route, body, url = address) {
     headers: { Authorization: `Bearer ${base.searchParams.get("token")}`, "Content-Type": "application/json" },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(10000) });
   const data = await result.json();
-  if (!result.ok) throw new Error(data.error || "The local service refused this operation.");
+  if (!result.ok) {
+    const error = new Error(data.error || "The local service refused this operation.");
+    error.status = result.status;
+    throw error;
+  }
   return data;
 }
 async function replayRecovery() {
   const changes = recovery.read(recoveryPath());
-  if (Object.keys(changes).length) {
-    await callService("/api/workbench/state", { changes });
-    recovery.ack(recoveryPath(), changes);
+  if (!Object.keys(changes).length || await replay(changes)) return;
+  // One draft that is too large must not take the other drafts out of the app with it.
+  const refused = {};
+  for (const part of recovery.parts(changes)) {
+    if (await replay(part)) continue;
+    for (const [key, value] of Object.entries(part)) {
+      refused[key] = value && typeof value === "object" ? { ...refused[key], ...value } : value;
+    }
   }
+  if (!Object.keys(refused).length) return;
+  // Retrying a rejected draft on every launch would keep the window from ever opening.
+  const backup = recovery.preserve(recoveryPath(), refused);
+  recovery.ack(recoveryPath(), refused);
+  const answer = await dialog.showMessageBox({ type: "warning", title: "Freehand",
+    message: "Some unsaved changes could not be restored.",
+    detail: `Freehand saved a separate recovery copy at:\n${backup}`,
+    buttons: ["Continue", "Show in folder"], defaultId: 0, cancelId: 0 });
+  if (answer.response === 1) shell.showItemInFolder(backup);
+}
+// False when the service will never take these changes; other failures are worth another try.
+async function replay(changes) {
+  const body = { changes: recovery.forService(changes) };
+  // The service hangs up on a larger request before reading it, which looks like a lost connection here.
+  if (!recovery.fits(body)) return false;
+  try { await callService("/api/workbench/state", body); } catch (error) {
+    if (error.status === 400 || error.status === 413) return false;
+    throw error;
+  }
+  recovery.ack(recoveryPath(), changes);
+  return true;
 }
 async function restartService(stop = true, bin = serviceBin) {
   if (quittingFully) return;
@@ -593,8 +637,21 @@ async function restartService(stop = true, bin = serviceBin) {
     if (win) win.webContents.executeJavaScript("document.body.inert = false").catch(() => {});
   }
 }
+// An installed app opened from the Finder or Dock has launchd's environment, not the shell startup files'. Read
+// them once before asking the CLI for the service. The app itself keeps its environment; only the child gets it.
+let preparedEnvironment = null;
+function prepareServiceEnvironment() {
+  if (!preparedEnvironment) preparedEnvironment = (async () => {
+    if (process.platform === "win32" || !app.isPackaged || SMOKE) return;
+    serviceEnv = mergeShellEnvironment(process.env, await loginShellEnvironment({
+      env: process.env, onTimeout: () => { shellTimedOut = true; } }));
+  })();
+  return preparedEnvironment;
+}
+
 async function launchWithRecovery() {
   initializeUpdates();
+  await prepareServiceEnvironment();
   let error = "";
   while (true) {
     serviceBin = findFreehand();
@@ -962,7 +1019,7 @@ ipcMain.handle("set-shortcuts", (event, keys) => {
   if (new Set(values).size !== values.length || Object.entries(keys).some(([key, value]) => !allowed.has(key)
     || typeof value !== "string" || !/^(?:Mod\+)?(?:Alt\+)?(?:Shift\+)?[A-Z0-9,./;`=-]$/.test(value)
     || !value.includes("+") || ["Mod+Q", "Mod+W", "Mod+R", "Mod+L", "Mod+T", "Mod+C", "Mod+V", "Mod+X",
-      "Mod+Z", "Mod+A"].includes(value))) throw new Error("Invalid or conflicting shortcut");
+      "Mod+Z", "Mod+A", "Mod+O"].includes(value))) throw new Error("Invalid or conflicting shortcut");
   remember({ shortcuts: keys });
   buildMenu();
 });

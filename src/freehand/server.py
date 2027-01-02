@@ -41,8 +41,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable, Literal
 
-from freehand import (__version__, attachments, connections, export, mcp, modelicons, safepath, session, session_search,
-                      snapshots, ui, usercommands, workbench)
+from freehand import (__version__, attachments, connections, export, mcp, modelicons, office, safepath, session,
+                      session_search, snapshots, ui, usercommands, workbench)
 from freehand.control import IMAGES_MAX, ControlError, Controller, history
 from freehand.snapshots import StalePreview
 from freehand.html_preview import HTML_FILES, HTMLPreviews
@@ -75,16 +75,18 @@ def themed(page: bytes) -> bytes:
 MAX_IDLE_CONTROLLERS = 8      # keep recently viewed histories warm without polling every chat ever opened
 PING_S = 15.0                  # a comment line this often keeps an idle event stream open through proxies and sleeps
 TICKET_TTL_S = 1800.0          # a short-lived, path-scoped ticket for URLs that cannot carry an Authorization header
-TICKET_ROUTES = frozenset({"images", "queued-images", "file", "pdf", "events"})
+TICKET_ROUTES = frozenset({"images", "queued-images", "file", "pdf", "office-media", "events"})
 BODY_MAX = 64_000_000          # a message may carry a few images
 IMAGE_MAX = attachments.OUTPUT_MAX       # prepared attachments and local file previews
 FILES_MAX = 20000              # files looked through for an @ mention
 # what the page may change in config.json, and the values each takes (None: back to the default)
 MAX_LISTED = 60                                   # projects in the sidebar, and sessions sent for each, at first
+QUEUED_PICTURE = re.compile(r"[0-9a-f]{32}\.(png|jpg|gif|webp)")
 PICTURE = re.compile(r"\d{4}\.(png|jpg|gif|webp)")    # an image kept with a session (export.store_image)
 # the page's own slash commands: a command file or skill of the same name does not take their place
 PAGE_COMMANDS = ("new", "model", "effort", "diff", "undo", "rewind", "context", "rename", "export", "copy", "mcp",
-                 "skills", "login", "settings", "help", "pin", "archive", "add-dir", "remove-dir")
+                 "skills", "login", "settings", "help", "pin", "archive", "add-dir", "remove-dir", "allow-dir",
+                 "revoke-dir")
 SETTINGS = {"show_thinking": (None, "titles", "full", "off"), "web_theme": (None, "system", "light", "dark"),
             "notify": (None, "bell", "system", "off"),
             **dict.fromkeys(session.CONVERSATION_DEFAULTS, (None, False, True))}
@@ -123,10 +125,10 @@ def file_location(path: Path) -> dict[str, str]:
             "reveal_label": "Show in Finder" if sys.platform == "darwin" else "Show in folder"}
 
 
-def linked_file(c: Controller, raw: str, *, purpose: Literal["access", "menu", "reveal"] = "access") -> Path:
+def linked_file(c: Controller, raw: str, *, purpose: Literal["access", "menu", "reveal", "preview"] = "access") -> Path:
     """Use the session's actual cwd (also for No project), never the server's launch directory.
 
-    Resolve symlinks before checking the same roots and registered Git worktrees used for reply images.
+    Resolve symlinks before checking the default roots, registered Git worktrees and explicit folder grants.
     A link in a reply is not permission to read or open unrelated files elsewhere on the machine.
     """
     if not isinstance(raw, str) or not raw or any(ord(ch) < 32 for ch in raw):
@@ -173,12 +175,14 @@ def _checked_reply_file(root: Path, path: Path) -> Path | None:
     return None
 
 
-def resolve_reply_file(c: Controller, source: Path, *, purpose: Literal["access", "menu", "reveal"] = "access",
+def resolve_reply_file(c: Controller, source: Path, *,
+                       purpose: Literal["access", "menu", "reveal", "preview"] = "access",
                        location: Path | None = None) -> Path:
     """Prefer the working directory, even when a reply image or document also exists in the session."""
     workdir = Path(c.agent.cfg.get("workdir") or c.cwd).expanduser().resolve()
     folder = c.dir.resolve()
     roots = {workdir, folder, Path(tempfile.gettempdir()).resolve(), Path("/tmp").resolve()}
+    roots.update(session.file_access_directories_for_session(c.dir))
     path = Path(os.path.realpath(workdir / source))
     root = next((r for r in roots if path.is_relative_to(r)), None)
     if root is None:
@@ -209,6 +213,16 @@ def resolve_reply_file(c: Controller, source: Path, *, purpose: Literal["access"
                     break
         # Never reveal a symlink target or return file metadata for an external menu.
         extra = {"location": file_location(path)} if purpose == "menu" and path == location else {}
+        # Suggest only a folder the person already picked for @ search. Never infer a grant from a reply,
+        # expose a symlink target or test whether the external file exists. Prefer the narrowest folder.
+        if purpose == "preview" and path == location:
+            project = session.project_path(session.info(c.dir))
+            if project:
+                choices = {Path(item["path"]) for item in session.additional_folder_entries(Path(project))
+                           if not item["file_access"]}
+                match = next((parent for parent in path.parents if parent in choices and parent != parent.parent), None)
+                if match is not None:
+                    raise ApiError(404, "This folder is available for @ search only.", search_folder=str(match))
         raise ApiError(404, "This file is outside the session's working directory, its Git worktrees, "
                        "and the session or temporary directories.", **extra)
     raise ApiError(404, "This file no longer exists, or is not a regular file.")
@@ -223,11 +237,17 @@ def linked_file_info(path: Path) -> dict[str, Any]:
             "can_preview": can_open and sys.platform == "darwin" and path.suffix.lower() in PREVIEW_FILES}
 
 
-def file_preview(path: Path) -> dict[str, Any]:
+def file_preview(path: Path, sheet: int | None = None) -> dict[str, Any]:
     """Only data; executable documents are served separately by HTMLPreviews."""
     info = linked_file_info(path)
     image = path.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif", ".webp"}
-    if path.suffix.lower() in {".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".zip"}:
+    if path.suffix.lower() in office.SUFFIXES:
+        document = office.preview(path, sheet)
+        if document:
+            return {**info, "kind": "office", "document": document}
+        raise ApiError(415, "This document could not be previewed. "
+                       "Download it or open it with an app instead.", file=info)
+    if path.suffix.lower() in {".odt", ".ods", ".odp", ".zip"}:
         raise ApiError(415, "This document type has no inline preview. "
                        "Download it or open it with an app instead.", file=info)
     if path.suffix.lower() == ".pdf":
@@ -371,6 +391,8 @@ class Hub:
         self.token = secrets.token_urlsafe(24)
         self.tickets: dict[str, tuple[str, float]] = {}
         self.controllers: OrderedDict[str, Controller] = OrderedDict()
+        # Put back may still be visible (hover pauses the toast) when its chat leaves the idle cache.
+        self.file_reverts: OrderedDict[str, dict[str, tuple[str, list[str]]]] = OrderedDict()
         self._requests: dict[int, set[Controller]] = {}
         self._seq_floor = 0
         self.sidebar_index = session.SidebarIndex()
@@ -514,8 +536,10 @@ class Hub:
                 if "/" in sid or sid in (".", "..") or not (d / "session.json").is_file():
                     raise ApiError(404, "No such session.")
                 c = Controller(d, Path(session.info(d).get("cwd") or self.cwd), user_input=True)
-                c.seq = self._seq_floor
+                # Returned events keep their original sequence across a service restart.
+                c.seq = max(self._seq_floor, c.seq)
                 self.controllers[sid] = c
+                c.file_reverts = self.file_reverts.pop(sid, {})
             self.controllers.move_to_end(sid)
             c = self.controllers[sid]
             held = self._requests.get(threading.get_ident())
@@ -541,6 +565,10 @@ class Hub:
                     # An EventSource reconnecting with an old Last-Event-ID must get a snapshot, not an empty replay.
                     self._seq_floor = max(self._seq_floor, c.seq + 1)
                     c.closed = True
+                    if c.file_reverts:
+                        self.file_reverts[sid] = c.file_reverts
+                        if len(self.file_reverts) > MAX_IDLE_CONTROLLERS:
+                            self.file_reverts.popitem(last=False)
                     del self.controllers[sid]
             finally:
                 c.lock.release()
@@ -979,6 +1007,7 @@ class Hub:
             self.workbench.terminals.pop(terminal.id, None)
         c.emit({"type": "deleted"})                     # a page open on it elsewhere moves on, and says why
         c.closed = True
+        c.cancel_side()
         c.suggestions.cancel()
         with self.lock:
             self.controllers.pop(sid, None)
@@ -1263,6 +1292,17 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError(413, "PDF is too large.")
             self.reply(200, body, "application/pdf", {"Content-Disposition": "inline",
                        "Content-Security-Policy": "sandbox; frame-ancestors 'self'"})
+        elif len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] == "office-media":
+            file = linked_file(hub.controller(parts[2]), query.get("path", ""))
+            try:
+                if file.suffix.lower() not in office.SUFFIXES:
+                    raise office.Unreadable("not a document")
+                body, kind = office.media(file, query.get("part", ""))
+            except office.Unreadable:
+                raise ApiError(404, "This picture could not be read.") from None
+            # A picture inside a document is as untrusted as the document: it is only ever drawn, never navigated to.
+            self.reply(200, body, kind, {"Content-Security-Policy": "sandbox; default-src 'none'; "
+                                                                    "style-src 'unsafe-inline'"})
         elif parts == ["api", "ping"]:              # desktop heartbeat and build replacement safety
             status = {"build": hub.build, "version": __version__,
                       "busy": hub.busy() or hub.workbench.terminals_running(), "pid": os.getpid()}
@@ -1299,7 +1339,7 @@ class Handler(BaseHTTPRequestHandler):
         elif parts == ["api", "settings"]:
             self.json(hub.settings(hub.location(query)))
         elif parts == ["api", "search"]:
-            q = str(query.get("q") or "")[:200]
+            q = query.get("q", "")
 
             def disconnected() -> bool:
                 # A superseded fetch may already have gone away while the shared index was warming up.
@@ -1313,7 +1353,17 @@ class Handler(BaseHTTPRequestHandler):
             self.json({"files": hub.files(cwd, query.get("q", ""), project) if cwd else []})
         elif parts == ["api", "additional-directories"]:
             _, project = hub.file_search_location(query)
-            self.json({"directories": [str(p) for p in session.additional_directories(project)] if project else []})
+            if project is not None:
+                folders = session.additional_folder_entries(project)
+            elif query.get("session"):
+                c = hub.controller(str(query["session"]))
+                folders = [{"path": str(p), "file_access": True} for p in session.saved_session_file_access(c.dir)]
+            else:
+                folders = []
+            result = {"directories": [folder["path"] for folder in folders]}
+            if query.get("details") == "1":
+                result["folders"] = folders
+            self.json(result)
         elif len(parts) == 4 and parts[:2] == ["api", "mcp"] and parts[3] == "tools":
             spec = mcp.servers(session.load_settings()).get(parts[2])
             if spec is None:
@@ -1344,7 +1394,8 @@ class Handler(BaseHTTPRequestHandler):
                        "asset_ticket": hub.issue_ticket(f"/api/sessions/{parts[2]}/"),
                        "asset_ticket_expires_in": TICKET_TTL_S})
         elif len(parts) == 5 and parts[:2] == ["api", "sessions"] and parts[3] in ("images", "queued-images"):
-            if not PICTURE.fullmatch(parts[4]):
+            pattern = QUEUED_PICTURE if parts[3] == "queued-images" else PICTURE
+            if not pattern.fullmatch(parts[4]):
                 raise ApiError(404, "No such image.")
             folder = hub.controller(parts[2]).dir
             if parts[3] == "queued-images":
@@ -1359,14 +1410,16 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, data, kind, {"Cache-Control": "no-store"})
         elif (len(parts) == 4 and parts[:2] == ["api", "sessions"]
               and parts[3] in ("file-info", "file-preview", "download")):
-            path = linked_file(hub.controller(parts[2]), query.get("path", ""),
-                               purpose="menu" if parts[3] == "file-info" else "access")
+            purpose: Literal["menu", "preview", "access"] = (
+                "menu" if parts[3] == "file-info" else "preview" if parts[3] == "file-preview" else "access")
+            path = linked_file(hub.controller(parts[2]), query.get("path", ""), purpose=purpose)
             if parts[3] == "file-info":
                 self.json(linked_file_info(path))
             elif parts[3] == "file-preview":
-                info = file_preview(path)
+                sheet = query.get("sheet", "")
+                info = file_preview(path, int(sheet) if sheet.isdecimal() and len(sheet) < 6 else None)
                 if info["kind"] == "html":
-                    info["preview_url"] = hub.html_previews.url(path)
+                    info["preview_url"] = hub.html_previews.url(path, hub.controller(parts[2]).file_allowed)
                 self.json(info)
             else:
                 try:
@@ -1522,7 +1575,8 @@ class Handler(BaseHTTPRequestHandler):
             with self.hub.pending_reply():
                 with self.hub.using_service(activity=not passive):
                     payload = self.post(parts, data)
-                self.json(payload)
+                if payload is not None:  # a streaming reply has already sent its own headers
+                    self.json(payload)
         except ApiError as exc:
             if exc.status in (400, 413):              # perhaps refused before the body was read: as above
                 self.close_connection = True
@@ -1534,7 +1588,31 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:  # noqa: BLE001
             self.json(unexpected(exc), 500)
 
-    def post(self, parts: list[str], data: dict[str, Any]) -> dict[str, Any]:
+    def stream_side(self, c: Controller, key: str, text: str, earlier: list[tuple[str, str]]) -> None:
+        """Only the requesting tab sees this stream. Never put side text on the session event bus."""
+        started = False
+
+        def send(**record: str) -> None:
+            nonlocal started
+            if not started:  # leave normal HTTP errors available until the controller accepts the question
+                self.close_connection = True
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                started = True
+            self.wfile.write((json.dumps(record) + "\n").encode())
+            self.wfile.flush()
+
+        try:
+            reply = c.side_question(key, text, lambda delta: send(delta=delta), earlier)
+            send(**reply)
+        except OSError:
+            self.close_connection = True
+
+    def post(self, parts: list[str], data: dict[str, Any]) -> dict[str, Any] | None:
         hub = self.hub
         if parts == ["api", "model-icons"]:          # the brand icons of model names, asked for in one batch
             asked = data.get("models") if isinstance(data.get("models"), list) else []
@@ -1573,12 +1651,27 @@ class Handler(BaseHTTPRequestHandler):
             return {"path": hub.list_project(data.get("path"), not data.get("remove"))}
         if parts == ["api", "additional-directories"]:
             cwd, project = hub.file_search_location(data)
-            if cwd is None or project is None:
-                raise ApiError(400, "Open a project to manage additional folders.")
             raw, remove = data.get("path"), data.get("remove", False)
-            if not isinstance(raw, str) or not isinstance(remove, bool):
+            access = data.get("access")
+            if not isinstance(raw, str) or not isinstance(remove, bool) or (
+                    access is not None and type(access) is not bool):
                 raise ApiError(400, "Which folder?")
             try:
+                if access is not None:
+                    if remove:
+                        raise ApiError(400, "Choose either file access or folder removal.")
+                    if project is None:
+                        if not data.get("session"):
+                            raise ApiError(400, "Open a conversation to manage its folder access.")
+                        c = hub.controller(str(data["session"]))
+                        with c.lock:
+                            roots = session.set_session_file_access(c.dir, raw, access)
+                        folders = [{"path": str(p), "file_access": True} for p in roots]
+                    else:
+                        folders = session.set_additional_directory_access(project, raw, access)
+                    return {"directories": [folder["path"] for folder in folders], "folders": folders}
+                if cwd is None or project is None:
+                    raise ApiError(400, "Open a project to manage additional folders.")
                 directories = session.set_additional_directory(project, cwd, raw, remove=remove)
             except ValueError as exc:
                 raise ApiError(400, str(exc)) from None
@@ -1644,7 +1737,8 @@ class Handler(BaseHTTPRequestHandler):
                     run_file_command(path, "reveal")
                     return {"ok": True}
                 path = linked_file(c, data.get("path", ""))
-                url = hub.html_previews.url(path) if action == "browser" and path.suffix.lower() in HTML_FILES else ""
+                url = (hub.html_previews.url(path, c.file_allowed)
+                       if action == "browser" and path.suffix.lower() in HTML_FILES else "")
                 linked_file_action(path, action, browser_url=url, editor=str(data.get("editor", "code")))
                 return {"ok": True}
             if action == "resume":
@@ -1718,6 +1812,9 @@ class Handler(BaseHTTPRequestHandler):
             if action == "interrupt":
                 c.interrupt()
                 return {"ok": True}
+            if action == "send-now":
+                c.send_now()
+                return {"ok": True}
             if action == "question-draft":
                 check, ids = data.get("check"), data.get("ids")
                 if not isinstance(check, str) or not isinstance(ids, list) or not all(isinstance(k, str) for k in ids):
@@ -1735,6 +1832,22 @@ class Handler(BaseHTTPRequestHandler):
             if action == "unqueue":
                 c.unqueue(str(data.get("text") or ""), queue_id=str(data.get("queue_id") or ""))
                 return {"state": c.state()}
+            if action == "btw":
+                key, text = data.get("id"), data.get("text")
+                if not isinstance(key, str) or not key:
+                    raise ApiError(400, "Missing side question ID.")
+                if data.get("cancel") is True:
+                    c.cancel_side(key)
+                    return {"ok": True}
+                if not isinstance(text, str) or not text.strip():
+                    raise ApiError(400, "Enter a question after /btw.")
+                asked = data.get("earlier") if isinstance(data.get("earlier"), list) else []
+                earlier = [(str(e.get("question") or ""), str(e.get("answer") or "")) for e in asked[-20:]
+                           if isinstance(e, dict)]
+                if data.get("stream") is True:
+                    self.stream_side(c, key, text.strip(), earlier)
+                    return None
+                return c.side_question(key, text.strip(), earlier=earlier)
             if action == "suggestion":
                 return c.suggest(str(data.get("turn") or ""), cancel=data.get("cancel") is True)
             if action == "config":
@@ -1762,6 +1875,7 @@ def make_server(cwd: Path, port: int = 0) -> tuple[ThreadingHTTPServer, Hub]:
     def close_workbench() -> None:
         for controller in list(hub.controllers.values()):
             controller.closed = True
+            controller.cancel_side()
             controller.suggestions.cancel()
         if hub.search_index.worker:
             hub.search_index.worker.join()
