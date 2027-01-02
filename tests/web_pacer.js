@@ -35,12 +35,18 @@ const cases = {
   selected_reply() {
     const p = page(0);
     let wake;
-    p.context.document = { addEventListener(name, callback) {
+    let mutation;
+    p.context.MutationObserver = class {
+      constructor(fn) { mutation = fn; }
+      disconnect() {}
+    };
+    p.context.document = { removeEventListener() {}, addEventListener(name, callback) {
       assert.equal(name, "selectionchange");
       wake = callback;
     } };
-    p.text.node.contains = () => true;
-    p.context.getSelection = () => ({ isCollapsed: false });
+    p.context.getSelection = () => ({
+      isCollapsed: false, containsNode: (node, partial) => node === p.text.node && partial,
+    });
     p.context.feed(p.text, "still streaming");
     p.context.closePaced(p.text);
     assert.ok(p.frame());
@@ -50,6 +56,15 @@ const cases = {
     wake();
     for (let i = 0; i < 60 && p.frame(); i += 1) {}
     assert.equal(p.ended.length, 1);
+    p.context.getSelection = () => ({ isCollapsed: false, containsNode: () => true });
+    p.context.feed(p.text, "still selected");
+    p.frame();
+    assert.equal(p.frame(), false);
+    p.text.node.isConnected = false;
+    mutation();
+    assert.ok(p.frame());
+    assert.equal(p.context.view.paced.size, 0);
+    assert.equal(p.frame(), false);
   },
 
   quick_draws() {
