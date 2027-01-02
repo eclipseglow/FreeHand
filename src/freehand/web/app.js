@@ -5658,6 +5658,11 @@ function attach(files, asPaths = false) {
       .finally(() => {
         // Keep showing progress. The normal draft timer and pagehide still cover slow batches.
         if (draftKey() === key) drawThumbs();
+        else if (!read.cancelled && !read.error && reading > 1) {
+          // A background draft no longer gets drawThumbs' autosave. Persist progress even if a sibling stalls.
+          clearTimeout(draftTimer);
+          draftTimer = setTimeout(saveDrafts, 300);
+        }
         if (--reading === 0) saveDrafts();
       });
   }

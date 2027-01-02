@@ -84,6 +84,27 @@ def test_one_selection_saves_the_completed_attachment_list_once(attachments):
     assert page.eval("savedLists") == [8]
 
 
+def test_background_batch_saves_completed_files_while_another_read_is_pending(attachments):
+    page, _ = attachments
+    page.eval("""{
+      window.original = draftKey();
+      const files = [new File(['a'], 'first.txt'), new File(['b'], 'second.txt')];
+      files[0].text = () => new Promise(resolve => window.firstDone = resolve);
+      files[1].text = () => new Promise(resolve => window.lastDone = resolve);
+      attach(files);
+      keepDraft(); view.session = 'other'; bringDraft();
+      saveDrafts(); // the navigation save already ran when the first read finished
+      window.names = () => (JSON.parse(localStorage.getItem('freehand.draftFiles') || '{}')[original] || [])
+        .map(file => file.name);
+      firstDone('один');
+    }""")
+    page.wait_for("names().length === 1")
+    assert page.eval("names()") == ["first.txt"]
+    page.eval("lastDone('二')")
+    page.wait_for("names().length === 2")
+    assert page.eval("view.files.length") == 0
+
+
 def test_text_attachments_keep_selection_order_when_the_second_read_finishes_first(attachments):
     page, model = attachments
     page.eval("""{
