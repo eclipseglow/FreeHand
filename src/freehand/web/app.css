@@ -401,7 +401,8 @@ main { position: relative; display: flex; flex-direction: column; min-width: 0; 
 .welcome .where.loading b { background: linear-gradient(100deg, var(--muted) 38%, var(--ink) 50%, var(--muted) 62%)
                             0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text;
                             -webkit-text-fill-color: transparent; animation: sweep 2.4s linear infinite; }
-main:has(#log > .welcome) #log { flex: 0 1 auto; margin-top: auto; padding-bottom: 24px; }
+/* in a short window the welcome gives way first, so the terminal keeps the height it was dragged to */
+main:has(#log > .welcome) #log { flex: 0 9999 auto; margin-top: auto; padding-bottom: 24px; }
 main:has(#log > .welcome) #dock { margin-bottom: auto; }
 /* a new person's first page: the services in two columns, each with its brand, a line above and one below */
 .setup { margin: 8px auto 0; max-width: 520px; text-align: left; color: var(--ink); }

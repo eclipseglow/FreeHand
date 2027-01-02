@@ -354,6 +354,16 @@ def test_terminal_fits_when_the_window_is_shorter_than_its_saved_height(daily):
     assert daily.eval("$('termdock').offsetHeight") == 520
 
 
+def test_terminal_keeps_its_dragged_height_beside_the_welcome(daily):
+    terminal_requests(daily)
+    key(daily, "j", 2)
+    daily.eval("held[0].resolve({items: [{id:'shell', cwd:'/tmp', exit:null}]})")
+    daily.wait_for("Boolean(document.querySelector('.term-tab.on'))")
+    assert daily.eval("Boolean(document.querySelector('#log > .welcome'))")
+    daily.eval("document.documentElement.style.setProperty('--term-height', '560px')")
+    assert daily.eval("$('termdock').offsetHeight") == 560
+
+
 def test_terminal_failure_offers_retry_without_losing_the_draft(daily):
     terminal_requests(daily)
     key(daily, "j", 2)
