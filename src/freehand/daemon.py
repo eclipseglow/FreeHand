@@ -27,6 +27,8 @@ from freehand.runtime import auth, osutil, pylaunch
 # a server with nothing running and no page open this long ends (FREEHAND_WEB_IDLE_S: for tests)
 IDLE_S = float(os.environ.get("FREEHAND_WEB_IDLE_S") or 600)
 START_TIMEOUT_S = 45.0
+# calls to the server on 127.0.0.1 never use a configured proxy, which may not relay loopback requests
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def state_path() -> Path:
@@ -89,7 +91,7 @@ def _call(state: dict[str, Any], path: str, body: dict[str, Any] | None = None, 
     req = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(),
                                  method="GET" if body is None else "POST",
                                  headers={"Authorization": f"Bearer {state['token']}", "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with _DIRECT.open(req, timeout=timeout) as resp:
         return json.loads(resp.read() or b"{}")
 
 
@@ -104,6 +106,16 @@ def ping(state: dict[str, Any]) -> dict[str, Any] | None:
 def ensure(cwd: Path) -> dict[str, Any]:
     """The address of a background server of this build, started when there is none. {"url", "version", "reused",
     "stale"}: stale when an older build is kept because something is running in it."""
+    # Two launchers can both see a missing state file before either server publishes it. Hold a cross-process
+    # lock through discovery and startup, not just the spawn, so the next launcher reuses the published daemon.
+    home = auth.home()
+    home.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with os.fdopen(os.open(home / "web-start.lock", os.O_CREAT | os.O_RDWR, 0o600), "r+") as lock:
+        osutil.lock(lock)
+        return _ensure(cwd)
+
+
+def _ensure(cwd: Path) -> dict[str, Any]:
     from freehand import __version__
     build = service_id()
     state = read_state()

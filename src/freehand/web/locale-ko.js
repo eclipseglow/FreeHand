@@ -154,7 +154,9 @@ export default {
   "Add “$1”": "“$1” 추가",
   "Added": "추가됨",
   "Additional folder added": "추가 폴더 등록됨",
+  "Additional folder added; file access is off": "추가 폴더를 등록했습니다. 파일 접근은 허용되지 않았습니다",
   "Additional folder removed": "추가 폴더 제거됨",
+  "Additional folder removed and file access revoked": "추가 폴더를 제거하고 파일 접근 권한을 취소했습니다",
   "Additional folders": "추가 폴더",
   "Additional folders…": "추가 폴더…",
   "Address": "주소",
@@ -531,11 +533,14 @@ export default {
   "Feedback added to draft": "초안에 피드백 추가됨",
   "Fetch": "페치",
   "Fewer providers": "제공업체 간략히 보기",
+  "File access allowed across this project": "이 프로젝트 전체에서 파일 접근을 허용했습니다",
+  "File access allowed for this conversation": "이 대화에서 파일 접근을 허용했습니다",
+  "File access revoked": "파일 접근 권한을 취소했습니다",
   "File path copied": "파일 경로 복사됨",
   "File preview": "파일 미리 보기",
-  "File preview unavailable. Your selection has not changed.": "파일을 미리 볼 수 없습니다. 선택 항목은 변경되지 않았습니다.",
+  "File preview unavailable. Retry or uncheck the box to undo only the conversation.":
+    "파일을 미리 볼 수 없습니다. 다시 시도하거나 선택을 해제해 대화만 되돌리세요.",
   "Files": "파일",
-  "Files are checked again when you confirm.": "확인 시 파일을 다시 검사합니다.",
   "Filter sessions": "세션 필터링",
   "Filter this folder": "이 폴더 필터링",
   "Find in this conversation": "이 대화에서 찾기",
@@ -1015,6 +1020,8 @@ export default {
   "Restart the local service to change proactive question settings.": "먼저 질문하기 설정을 변경하려면 로컬 서비스를 다시 시작하세요.",
   ["Restart the local service to change proactive question settings. Stop and restart freehand web, "
     + "then reopen its address."]: "먼저 질문하기 설정을 변경하려면 로컬 서비스를 다시 시작하세요. freehand web을 중지한 후 다시 시작하고 주소를 다시 여세요.",
+  "Restart the local service to revert files, or uncheck the box to undo only the conversation.":
+    "파일을 되돌리려면 로컬 서비스를 다시 시작하세요. 대화만 되돌리려면 선택을 해제하세요.",
   ["Restart the local service to use next-question suggestions. Reloading the window only "
       + "refreshes the interface."]:
     "다음 질문 추천을 사용하려면 로컬 서비스를 재시작하세요. 창을 다시 로드하면 인터페이스만 새로 고쳐집니다.",
@@ -1057,6 +1064,8 @@ export default {
   "Review feedback": "리뷰 피드백",
   "Reviewed ones leave this list; All still has them.": "검토한 항목은 이 목록에서 사라지지만 ‘전체’에서는 계속 볼 수 있습니다.",
   "Rewind": "되감기",
+  "Rewound, but no saved context was found, so the model may still remember some of what came after this message.":
+    "되감았지만 저장된 컨텍스트를 찾지 못해, 모델이 이 메시지 이후의 내용을 일부 기억하고 있을 수 있습니다.",
   "Rewound": "되감기 완료",
   "Room between lines of lists and messages": "목록과 메시지의 줄 간격",
   "Run `gcloud auth application-default login`, and install freehand-ai[vertex].":
@@ -1175,8 +1184,6 @@ export default {
   "Skipped": "건너뜀",
   "Some attachments could not be added. Remove or reattach the failed files before sending.":
     "일부 파일을 첨부하지 못했습니다. 보내기 전에 첨부에 실패한 파일을 제거하거나 다시 첨부하세요.",
-  "Some file changes may not be listed. Files are checked again when you confirm.":
-    "일부 파일 변경 사항이 목록에 표시되지 않을 수 있습니다. 확인 시 파일을 다시 검사합니다.",
   "Some models have no known price, so the totals leave them out.": "일부 모델은 요금을 알 수 없어 합계에서 제외됩니다.",
   "Some models have unknown pricing; totals are incomplete.": "일부 모델의 요금을 알 수 없어 합계가 불완전합니다.",
   "Something else…": "기타…",
@@ -1248,6 +1255,8 @@ export default {
   "The editor that Open in editor uses": "‘편집기에서 열기’에 사용할 편집기",
   "The file checkpoint is still being saved. Only the conversation will be undone.":
     "아직 파일 체크포인트를 저장하고 있습니다. 대화만 실행 취소됩니다.",
+  "The file preview changed. Review the updated list before confirming.":
+    "파일 미리 보기가 변경되었습니다. 확인하기 전에 업데이트된 목록을 검토하세요.",
   "The files could not be restored: Cannot restore $1: a folder is in the way. No files were changed.":
     "파일을 복원할 수 없습니다. $1 경로에 폴더가 있어 해당 파일을 복원할 수 없습니다. 변경된 파일은 없습니다.",
   "The files could not be restored: The selected files changed. Review the latest changes and try again.":
@@ -1298,11 +1307,11 @@ export default {
   "This is a binary file or not UTF-8 text. Download it or open it with an app instead.":
     "바이너리 파일이거나 UTF-8 텍스트가 아닙니다. 다운로드하거나 앱에서 여세요.",
   "This is the folder Freehand was opened in: it stays": "Freehand를 연 폴더이므로 제거할 수 없습니다",
-  ["This may increase your costs. Each suggestion sends recent messages to that conversation's model in "
-    + "a separate request, not included in its cost counter. Cancelling cannot undo tokens already billed. "
-    + "Suggestions never send themselves."]:
-    "비용이 늘어날 수 있습니다. 제안을 생성할 때마다 최근 대화 내용을 해당 대화의 모델에 별도 요청으로 보냅니다. 이 요청의 비용은 대화 비용 집계에 포함되지 않습니다. 취소해도 "
-      + "이미 청구된 토큰 비용은 취소되지 않습니다. 제안이 자동으로 전송되는 일은 없습니다.",
+  ["Each suggestion sends the conversation to its model once more, in a separate request not included "
+    + "in its cost counter. Freehand sends it only when the prompt cache should cover most of it, and "
+    + "stops in a conversation where that fails. It can still add some cost. Suggestions never send themselves."]:
+    "제안할 때마다 대화를 해당 모델에 한 번 더 보냅니다. 별도의 요청이며 대화의 비용 표시에는 포함되지 않습니다. Freehand는 프롬프트 캐시로 대부분을 처리할 수 있을 때만 "
+      + "요청을 보내고, 그렇지 못한 대화에서는 제안을 중단합니다. 그래도 약간의 비용이 들 수 있습니다. 제안이 자동으로 전송되는 일은 없습니다.",
   "This model inherits connection defaults. Empty output uses the runtime default.":
     "이 모델은 연결의 기본값을 상속합니다. 출력 값을 비워 두면 런타임 기본값이 적용됩니다.",
   "This month": "이번 달",
@@ -1310,9 +1319,6 @@ export default {
       + "edits will be lost."]:
     "파일 전체를 마지막 메시지 이전 버전으로 교체합니다. 이후에 직접 수정한 내용은 모두 사라집니다.",
   "This restores the file as it was before your last message.": "파일을 마지막 메시지 이전 상태로 복원합니다.",
-  ["This running service cannot preview this message. You can still choose whether to revert "
-      + "files; they will be checked when you confirm."]:
-    "현재 실행 중인 서비스에서는 이 메시지를 미리 볼 수 없습니다. 파일을 되돌릴지는 선택할 수 있으며, 확인 시 파일을 검사합니다.",
   ["This running service cannot queue a separate turn. Your message has not been sent. Wait for "
       + "running tasks to finish, then restart the local service; reloading the window is not enough."]:
     "현재 실행 중인 서비스에서는 별도 턴을 대기열에 추가할 수 없습니다. 메시지가 전송되지 않았습니다. 실행 중인 작업이 끝날 때까지 기다린 다음 로컬 서비스를 다시 "
@@ -1339,6 +1345,8 @@ export default {
     "MCP 서버에서 제공하는 도구입니다. 모델은 bash에서 freehand mcp로 이 도구에 접근합니다.",
   "Trash": "휴지통",
   "Trash is empty.": "휴지통이 비어 있습니다.",
+  "Retry compaction and continue": "압축 재시도 후 계속",
+  "Your messages are saved. Retrying may incur charges.": "메시지가 저장되었습니다. 재시도 시 비용이 발생할 수 있습니다.",
   "Try again": "다시 시도",
   "Turn on the models to list. Until then the picker shows everything the service offers.":
     "목록에 표시할 모델을 켜세요. 모델을 켜기 전까지는 선택 목록에 서비스가 제공하는 모든 모델이 표시됩니다.",
@@ -1730,4 +1738,21 @@ export default {
     "대화를 중단하지 않고 이 대화에 대해 질문하세요. 모델은 이미 본 내용을 바탕으로 답합니다.",
   "Temporary: not saved, and cleared when the page reloads": "임시 대화: 저장되지 않으며 페이지를 새로고침하면 지워집니다",
   "ask a side question without interrupting the model": "모델을 중단하지 않고 곁가지 질문하기",
+  "Add files and more": "파일 및 기타 추가",
+  "Send now": "지금 보내기",
+  "Stop the current step and send the waiting messages now": "현재 단계를 중지하고 대기 중인 메시지를 지금 보내기",
+  "The model has read it already.": "모델이 이미 메시지를 읽었습니다.",
+  "Previous slide": "이전 슬라이드",
+  "Next slide": "다음 슬라이드",
+  "Hidden slide": "숨겨진 슬라이드",
+  "Formula without a saved result": "저장된 결과가 없는 수식",
+  "No slides to display": "표시할 슬라이드 없음",
+  "Partial preview. Open the file in its app to see everything.": "일부만 미리 봅니다. 전체를 보려면 해당 앱에서 파일을 여세요.",
+  "Chart": "차트",
+  "Diagram": "다이어그램",
+  "Picture": "그림",
+  "Embedded object": "포함된 개체",
+  "Shape": "도형",
+  "This document could not be previewed. Download it or open it with an app instead.":
+    "이 문서를 미리 볼 수 없습니다. 다운로드하거나 앱에서 여세요.",
 };

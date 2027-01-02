@@ -169,7 +169,9 @@ export default {
   "Add “$1”": "Добавить «$1»",
   "Added": "Добавлено",
   "Additional folder added": "Дополнительная папка добавлена",
+  "Additional folder added; file access is off": "Добавлена дополнительная папка без доступа к файлам",
   "Additional folder removed": "Дополнительная папка убрана",
+  "Additional folder removed and file access revoked": "Дополнительная папка удалена, доступ к файлам отозван",
   "Additional folders": "Дополнительные папки",
   "Additional folders…": "Дополнительные папки…",
   "Address": "Адрес",
@@ -595,11 +597,14 @@ export default {
   "Feedback added to draft": "Отзыв добавлен в черновик",
   "Fetch": "Получить изменения (fetch)",
   "Fewer providers": "Меньше провайдеров",
+  "File access allowed across this project": "Доступ к файлам разрешён для всего проекта",
+  "File access allowed for this conversation": "Доступ к файлам разрешён для этого разговора",
+  "File access revoked": "Доступ к файлам отозван",
   "File path copied": "Путь к файлу скопирован",
   "File preview": "Просмотр файла",
-  "File preview unavailable. Your selection has not changed.": "Предпросмотр файла недоступен. Ваш выбор не изменился.",
+  "File preview unavailable. Retry or uncheck the box to undo only the conversation.":
+    "Предпросмотр недоступен. Повторите попытку или снимите флажок, чтобы откатить только диалог.",
   "Files": "Файлы",
-  "Files are checked again when you confirm.": "При подтверждении файлы проверяются повторно.",
   "Filter sessions": "Фильтровать сессии",
   "Filter this folder": "Фильтровать содержимое папки",
   "Find in this conversation": "Найти в этой беседе",
@@ -1119,6 +1124,8 @@ export default {
     + "then reopen its address."]:
     "Перезапустите локальную службу, чтобы изменить настройки вопросов по инициативе модели. Остановите "
       + "и снова запустите freehand web, затем заново откройте его адрес.",
+  "Restart the local service to revert files, or uncheck the box to undo only the conversation.":
+    "Перезапустите локальную службу для отката файлов или снимите флажок, чтобы откатить только диалог.",
   ["Restart the local service to use next-question suggestions. Reloading the window only "
       + "refreshes the interface."]:
     "Чтобы использовать подсказки для следующего вопроса, перезапустите локальный сервис. "
@@ -1169,6 +1176,9 @@ export default {
   "Reviewed ones leave this list; All still has them.":
     "Просмотренные элементы исчезают из этого списка, но остаются в разделе «Все».",
   "Rewind": "Откатить",
+  "Rewound, but no saved context was found, so the model may still remember some of what came after this message.":
+    "Откат выполнен, но сохранённый контекст не найден, поэтому модель может помнить часть "
+      + "того, что было после этого сообщения.",
   "Rewound": "Откат выполнен",
   "Room between lines of lists and messages": "Межстрочный интервал в списках и сообщениях",
   "Run `gcloud auth application-default login`, and install freehand-ai[vertex].":
@@ -1294,8 +1304,6 @@ export default {
   "Skipped": "Пропущено",
   "Some attachments could not be added. Remove or reattach the failed files before sending.":
     "Не удалось добавить некоторые вложения. Перед отправкой уберите эти файлы или прикрепите их заново.",
-  "Some file changes may not be listed. Files are checked again when you confirm.":
-    "В списке могут отсутствовать некоторые изменения файлов. При подтверждении файлы будут проверены ещё раз.",
   "Some models have no known price, so the totals leave them out.":
     "Стоимость некоторых моделей неизвестна, поэтому они не учитываются в итоговых суммах.",
   "Some models have unknown pricing; totals are incomplete.":
@@ -1376,6 +1384,8 @@ export default {
   "The editor that Open in editor uses": "Редактор для команды «Открыть в редакторе»",
   "The file checkpoint is still being saved. Only the conversation will be undone.":
     "Контрольная точка файлов ещё сохраняется. Откат затронет только беседу.",
+  "The file preview changed. Review the updated list before confirming.":
+    "Предпросмотр файлов изменился. Проверьте обновлённый список перед подтверждением.",
   "The files could not be restored: Cannot restore $1: a folder is in the way. No files were changed.":
     "Не удалось восстановить файлы: восстановлению $1 мешает папка по этому пути. Ни один файл не изменён.",
   "The files could not be restored: The selected files changed. Review the latest changes and try again.":
@@ -1438,12 +1448,13 @@ export default {
   "This is a binary file or not UTF-8 text. Download it or open it with an app instead.":
     "Это двоичный файл или текст не в кодировке UTF-8. Скачайте файл или откройте его в приложении.",
   "This is the folder Freehand was opened in: it stays": "В этой папке был открыт Freehand, поэтому убрать её нельзя",
-  ["This may increase your costs. Each suggestion sends recent messages to that conversation's model in "
-    + "a separate request, not included in its cost counter. Cancelling cannot undo tokens already billed. "
-    + "Suggestions never send themselves."]:
-    "Расходы могут увеличиться. Для каждой подсказки последние сообщения беседы отправляются её модели "
-      + "отдельным запросом. Его стоимость не учитывается в счётчике расходов беседы. Отмена не приведёт к "
-      + "возврату платы за уже учтённые токены. Подсказки никогда не отправляются автоматически.",
+  ["Each suggestion sends the conversation to its model once more, in a separate request not included "
+    + "in its cost counter. Freehand sends it only when the prompt cache should cover most of it, and "
+    + "stops in a conversation where that fails. It can still add some cost. Suggestions never send themselves."]:
+    "Для каждой подсказки разговор ещё раз отправляется его модели отдельным запросом, который не входит "
+      + "в счётчик расходов. Freehand отправляет его, только если кэш запросов должен покрыть большую часть, "
+      + "и прекращает подсказки в разговоре, где этого не произошло. Небольшие расходы всё же возможны. "
+      + "Подсказки никогда не отправляются сами.",
   "This model inherits connection defaults. Empty output uses the runtime default.":
     "Эта модель наследует настройки подключения по умолчанию. Если лимит вывода не задан, "
       + "используется значение по умолчанию для среды выполнения.",
@@ -1454,10 +1465,6 @@ export default {
       + "ручные правки будут потеряны.",
   "This restores the file as it was before your last message.":
     "Файл будет восстановлен в том виде, в каком он был до вашего последнего сообщения.",
-  ["This running service cannot preview this message. You can still choose whether to revert "
-      + "files; they will be checked when you confirm."]:
-    "Запущенная служба не поддерживает предпросмотр этого сообщения. Вы всё равно можете выбрать, "
-      + "откатывать ли изменения в файлах. При подтверждении файлы будут проверены.",
   ["This running service cannot queue a separate turn. Your message has not been sent. Wait for "
       + "running tasks to finish, then restart the local service; reloading the window is not enough."]:
     "Запущенная служба не может поставить в очередь отдельный запрос. Ваше сообщение не отправлено. "
@@ -1487,6 +1494,8 @@ export default {
     "Инструменты MCP-серверов. Модель обращается к ним из bash с помощью команды freehand mcp.",
   "Trash": "Корзина",
   "Trash is empty.": "Корзина пуста.",
+  "Retry compaction and continue": "Повторить сжатие и продолжить",
+  "Your messages are saved. Retrying may incur charges.": "Сообщения сохранены. Повторная попытка может быть платной.",
   "Try again": "Повторить",
   "Turn on the models to list. Until then the picker shows everything the service offers.":
     "Включите модели, которые нужно показывать в списке. До этого в меню выбора будут видны все "
@@ -1914,4 +1923,23 @@ export default {
   "Temporary: not saved, and cleared when the page reloads":
     "Временно: не сохраняется и исчезает при перезагрузке страницы",
   "ask a side question without interrupting the model": "задать побочный вопрос, не прерывая модель",
+  "Add files and more": "Добавить файлы и другое",
+  "Send now": "Отправить сейчас",
+  "Stop the current step and send the waiting messages now":
+    "Остановить текущий шаг и сразу отправить ожидающие сообщения",
+  "The model has read it already.": "Модель уже прочитала это сообщение.",
+  "Previous slide": "Предыдущий слайд",
+  "Next slide": "Следующий слайд",
+  "Hidden slide": "Скрытый слайд",
+  "Formula without a saved result": "Формула без сохранённого результата",
+  "No slides to display": "Нет слайдов для отображения",
+  "Partial preview. Open the file in its app to see everything.":
+    "Частичный предпросмотр. Откройте файл в его приложении, чтобы увидеть всё.",
+  "Chart": "Диаграмма",
+  "Diagram": "Схема",
+  "Picture": "Рисунок",
+  "Embedded object": "Внедрённый объект",
+  "Shape": "Фигура",
+  "This document could not be previewed. Download it or open it with an app instead.":
+    "Не удалось показать предпросмотр этого документа. Скачайте документ или откройте его в приложении.",
 };

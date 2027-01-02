@@ -7,6 +7,7 @@
     "The answer was cut off before it finished.": "回答尚未完成就被截断。",
     "The model tried to use a tool instead of answering. Try rephrasing the question.": "模型没有回答，而是试图调用工具。请换个问法再试。",
     "No answer was returned.": "没有返回回答。",
+    "Add files and more": "添加文件和更多",
     "Temporary: not saved, and cleared when the page reloads": "临时对话：不会保存，刷新页面后清空",
     "Ask a side question": "顺便问一下",
     ["Ask about this conversation without interrupting it. The model answers from what it "
@@ -154,7 +155,9 @@
     "Add “$1”": "添加“$1”",
     "Added": "新增",
     "Additional folder added": "已添加额外文件夹",
+    "Additional folder added; file access is off": "已添加额外文件夹，未授予文件访问权限",
     "Additional folder removed": "已移除额外文件夹",
+    "Additional folder removed and file access revoked": "已移除额外文件夹并撤销文件访问权限",
     "Additional folders": "额外文件夹",
     "Additional folders…": "额外文件夹…",
     "Address": "地址",
@@ -510,11 +513,14 @@
     "Feedback added to draft": "反馈已加入草稿",
     "Fetch": "获取",
     "Fewer providers": "收起服务商",
+    "File access allowed across this project": "已允许本项目的所有对话访问文件",
+    "File access allowed for this conversation": "已允许当前对话访问文件",
+    "File access revoked": "已撤销文件访问权限",
     "File path copied": "已复制文件路径",
     "File preview": "文件预览",
-    "File preview unavailable. Your selection has not changed.": "暂时无法预览文件改动，已保留你的回退选项。",
+    "File preview unavailable. Retry or uncheck the box to undo only the conversation.":
+      "暂时无法预览文件。请重试，或取消勾选以仅回退对话。",
     "Files": "文件",
-    "Files are checked again when you confirm.": "确认时会再次检查文件是否可以安全回退。",
     "Filter sessions": "筛选会话",
     "Filter this folder": "筛选当前文件夹",
     "Find in this conversation": "在此会话中查找",
@@ -977,6 +983,8 @@
     "Restart the local service to change proactive question settings.": "请重启本地服务以更改主动提问设置。",
     ["Restart the local service to change proactive question settings. Stop and restart freehand web, "
       + "then reopen its address."]: "请重启本地服务以更改主动提问设置。请停止并重新启动 freehand web，然后重新打开服务地址。",
+    "Restart the local service to revert files, or uncheck the box to undo only the conversation.":
+      "请重启本地服务后再回退文件，或取消勾选以仅回退对话。",
     ["Restart the local service to use next-question suggestions. Reloading the window only refreshes the "
       + "interface."]: "重启本地服务后即可使用下一问建议，仅重新加载窗口不会更新后端服务。",
     ["Restart the local service to use next-question suggestions. Reloading the window only refreshes the "
@@ -1016,6 +1024,8 @@
     "Review feedback": "评审反馈",
     "Reviewed ones leave this list; All still has them.": "标为已查看后会离开这个列表，“全部”里仍然能找到。",
     "Rewind": "回退",
+    "Rewound, but no saved context was found, so the model may still remember some of what came after this message.":
+      "已回退，但没找到当时的存档，模型可能还记得这条消息之后的部分内容。",
     "Rewound": "已回退",
     "Room between lines of lists and messages": "列表与消息的行距",
     "Run `gcloud auth application-default login`, and install freehand-ai[vertex].":
@@ -1132,7 +1142,6 @@
     "Skipped": "已跳过",
     "Some attachments could not be added. Remove or reattach the failed files before sending.":
       "部分附件添加失败。请先移除或重新添加失败的文件，再发送消息。",
-    "Some file changes may not be listed. Files are checked again when you confirm.": "部分文件改动可能未列出，确认时会再次检查文件是否可以安全回退。",
     "Some models have no known price, so the totals leave them out.": "部分模型没有已知价格，总计未包含它们。",
     "Some models have unknown pricing; totals are incomplete.": "部分模型价格未知，总额不完整。",
     "Something else…": "其他回答…",
@@ -1200,6 +1209,8 @@
     "The diff is long; only its beginning is shown.": "差异较长，仅显示开头部分。",
     "The editor that Open in editor uses": "“在编辑器中打开”使用的编辑器",
     "The file checkpoint is still being saved. Only the conversation will be undone.": "文件检查点仍在保存中，本次仅回退对话。",
+    "The file preview changed. Review the updated list before confirming.":
+      "文件预览已变化。请检查更新后的列表，再确认回退。",
     "The files could not be restored: Cannot restore $1: a folder is in the way. No files were changed.":
       "无法还原“$1”：此路径已有文件夹。未改动任何文件。",
     "The files could not be restored: The selected files changed. Review the latest changes and try again.":
@@ -1241,6 +1252,18 @@
       "此会话的文件夹不在 Git 仓库内，因此没有可显示的改动或历史。",
     "This document type has no inline preview. Download it or open it with an app instead.":
       "暂不支持预览此类文件，可以下载或使用默认应用打开。",
+    "Previous slide": "上一张幻灯片",
+    "Next slide": "下一张幻灯片",
+    "Hidden slide": "隐藏的幻灯片",
+    "Formula without a saved result": "没有保存计算结果的公式",
+    "No slides to display": "没有可显示的幻灯片",
+    "Partial preview. Open the file in its app to see everything.": "仅显示部分内容，用对应的应用打开文件可查看全部。",
+    "Chart": "图表",
+    "Diagram": "图示",
+    "Picture": "图片",
+    "Embedded object": "嵌入对象",
+    "Shape": "形状",
+    "This document could not be previewed. Download it or open it with an app instead.": "无法预览此文档，可以下载或使用默认应用打开。",
     "This file recovery is no longer available.": "这次文件恢复已失效。",
     "This file was added after your last message. Deleting it removes all manual edits too.":
       "此文件是在你发送上一条消息后新增的。删除文件也会丢弃你手动做的所有修改。",
@@ -1248,17 +1271,16 @@
     "This is a binary file or not UTF-8 text. Download it or open it with an app instead.":
       "此文件是二进制文件或不是 UTF-8 文本，可以下载后查看。",
     "This is the folder Freehand was opened in: it stays": "这是 Freehand 启动时所在的文件夹，会一直保留",
-    ["This may increase your costs. Each suggestion sends recent messages to that conversation's model in "
-      + "a separate request, not included in its cost counter. Cancelling cannot undo tokens already billed. "
-      + "Suggestions never send themselves."]:
-      "这可能会增加您的费用。每条建议会通过独立请求，将近期对话文字发给对应会话所用的模型，不计入会话内的费用统计。取消无法撤销已计费的 tokens。建议绝不会自动发送。",
+    ["Each suggestion sends the conversation to its model once more, in a separate request not included "
+      + "in its cost counter. Freehand sends it only when the prompt cache should cover most of it, and "
+      + "stops in a conversation where that fails. It can still add some cost. Suggestions never send themselves."]:
+      "每条建议会把对话再发给对应的模型一次，这是独立请求，不计入会话内的费用统计。只有预计大部分内容能用上提示缓存时，Freehand "
+        + "才会发送；如果某个对话没用上缓存，就不再为它生成建议。仍可能产生少量费用。建议绝不会自动发送。",
     "This model inherits connection defaults. Empty output uses the runtime default.": "此模型沿用连接默认限额，输出上限留空时使用运行时默认值。",
     "This month": "本月",
     ["This replaces the entire file with the version from before your last message. Any later manual "
       + "edits will be lost."]: "整个文件将还原到你发送上一条消息之前的状态，之后的手动修改也会丢失。",
     "This restores the file as it was before your last message.": "文件将恢复到你发送上一条消息之前的状态。",
-    ["This running service cannot preview this message. You can still choose whether to revert files; "
-      + "they will be checked when you confirm."]: "当前本地服务不支持预览这条消息。你仍可选择是否回退文件，确认时会检查。",
     ["This running service cannot queue a separate turn. Your message has not been sent. Wait for running "
       + "tasks to finish, then restart the local service; reloading the window is not enough."]:
       "当前本地服务不支持排队到下一轮，消息尚未发送。请等待正在运行的任务结束后重启本地服务；仅刷新窗口不够。",
@@ -1282,6 +1304,8 @@
       "来自 MCP 服务器的工具。模型通过 bash 中的 freehand mcp 使用它们。",
     "Trash": "废纸篓",
     "Trash is empty.": "废纸篓为空。",
+    "Retry compaction and continue": "重试压缩并继续",
+    "Your messages are saved. Retrying may incur charges.": "消息已保存。重试可能产生费用。",
     "Try again": "重试",
     "Turn on the models to list. Until then the picker shows everything the service offers.":
       "打开要列出的模型。在此之前选择器仍显示服务提供的全部模型。",
@@ -1511,6 +1535,9 @@
     "Show less": "收起",
     "Collapse": "收起",
     "Take back": "撤回",
+    "Send now": "立即发送",
+    "Stop the current step and send the waiting messages now": "停止当前步骤，并立即发送等待中的消息",
+    "The model has read it already.": "模型已经读过这条消息了。",
     "$1 more": "还有 $1 条",
     "Back to the question, before the model reads it": "在模型读取前返回问题",
     "Back into the input, before the model reads it": "在模型读取前撤回到输入框",

@@ -145,6 +145,34 @@ def test_reopening_the_terminal_routes_typing_back_to_the_shell(daily):
     assert daily.eval("held.some(r => r.body?.action === 'input' && r.body.id === 'shell' && r.body.text === 'pwd')")
 
 
+@pytest.mark.parametrize("fail", [False, True])
+def test_terminal_input_waits_for_previous_writes_and_stops_on_error(daily, fail):
+    terminal_requests(daily)
+    daily.eval("void freehandPanels.terminal.show()")
+    daily.eval("held[0].resolve({items: [{id: 'a', cwd: '/tmp'}]})")
+    daily.wait_for("Boolean(document.querySelector('.term-tab.on'))")
+    daily.eval("""{
+      window.writes = () => held.filter(r => r.body?.action === 'input');
+      const field = document.querySelector('.term-input');
+      for (const text of ['FIRST', 'SECOND']) {
+        field.value = text;
+        field.dispatchEvent(new Event('input'));
+      }
+      field.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'}));
+    }""")
+    assert daily.eval("writes().map(r => r.body.text)") == ["FIRST"]
+    if fail:
+        daily.eval("writes()[0].reject(new Error('Write failed'))")
+        daily.eval("new Promise(resolve => setTimeout(resolve, 0))")
+        assert daily.eval("writes().length") == 1
+    else:
+        daily.eval("writes()[0].resolve({})")
+        daily.wait_for("writes().length === 2")
+        daily.eval("writes()[1].resolve({})")
+        daily.wait_for("writes().length === 3")
+        assert daily.eval("writes().map(r => r.body.text)") == ["FIRST", "SECOND", "\r"]
+
+
 def test_repeated_terminal_open_does_not_create_multiple_shells(daily):
     terminal_requests(daily)
     daily.eval("freehandPanels.terminal.show(); freehandPanels.terminal.show(); void freehandPanels.terminal.show()")
@@ -154,6 +182,22 @@ def test_repeated_terminal_open_does_not_create_multiple_shells(daily):
     daily.eval("void freehandPanels.terminal.show()")
     assert daily.eval("held.filter(r => r.body?.action === 'start').length") == 1
     assert daily.eval("held.filter(r => !r.body).length") == 1
+
+
+def test_returning_to_a_terminal_ignores_its_previous_poll(daily):
+    terminal_requests(daily)
+    daily.eval("void freehandPanels.terminal.show()")
+    daily.eval("""held[0].resolve({items: [{id: 'a', cwd: '/a'}, {id: 'b', cwd: '/b'}]});
+        window.pollsForA = () => held.filter(r => !r.body && new URL(r.path, location).searchParams.get('id') === 'a');
+        window.screenText = () => document.querySelector('.terminal-screen').textContent.trim();""")
+    daily.wait_for("pollsForA().length === 1")
+    daily.eval("for (const i of [1, 0]) document.querySelectorAll('.term-tab button:first-child')[i].click()")
+    daily.wait_for("pollsForA().length === 2")
+    reply = "{items: [{id: 'a', cwd: '/a', output: 'hello', cursor: 5}]}"
+    daily.eval(f"pollsForA()[1].resolve({reply})")
+    daily.wait_for("screenText() === 'hello'")
+    daily.eval(f"pollsForA()[0].resolve({reply})")
+    assert daily.eval("screenText()") == "hello"
 
 
 def test_worktree_setup_keeps_its_session_when_another_chat_is_open(client, chrome_page):

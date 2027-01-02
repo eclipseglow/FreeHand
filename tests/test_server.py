@@ -80,6 +80,51 @@ def client(tmp_path):
     c.close()
 
 
+def test_concurrent_events_reach_every_listener_in_replay_order(client):
+    sid = client.request("/api/sessions", {"project": None})[1]["id"]
+    c = client.hub.controller(sid)
+    started, release = threading.Event(), threading.Event()
+    seen = []
+
+    def pause_first(event):
+        if event["seq"] == 1:
+            started.set()
+            release.wait(5)
+
+    c.listeners.extend([pause_first, lambda event: seen.append(event["seq"])])
+    first = threading.Thread(target=c.emit, args=({"type": "flags"},))
+    first.start()
+    try:
+        assert started.wait(2)
+        second = threading.Thread(target=c.emit, args=({"type": "flags"},))
+        second.start()
+        second.join(2)
+        assert not second.is_alive(), "a listener must not block other emitters"
+    finally:
+        release.set()
+        first.join(2)
+    assert seen == [event["seq"] for event in c.replay_after(0)] == [1, 2]
+
+
+def test_cancelled_listener_does_not_strand_nested_or_later_events(client):
+    from asyncio import CancelledError
+
+    sid = client.request("/api/sessions", {"project": None})[1]["id"]
+    c = client.hub.controller(sid)
+    seen = []
+
+    def cancel(event):
+        if event["seq"] == 1:
+            c.emit({"type": "flags"})
+            raise CancelledError
+
+    c.listeners.extend([cancel, lambda event: seen.append(event["seq"])])
+    with pytest.raises(CancelledError):
+        c.emit({"type": "flags"})
+    c.emit({"type": "flags"})
+    assert seen == [1, 2, 3]
+
+
 def test_desktop_quit_checks_terminals_again_at_shutdown(client, monkeypatch):
     stopped = []
     client.hub.on_shutdown = lambda: stopped.append(True)
@@ -97,6 +142,29 @@ def project(tmp_path):
     c = Client(tmp_path / "project")
     yield c
     c.close()
+
+
+def test_blocked_event_stream_closes_on_overflow_without_stalling_the_session(client):
+    from types import SimpleNamespace
+
+    sid = client.request("/api/sessions", {"project": None})[1]["id"]
+    c = client.hub.controller(sid)
+    writes = []
+
+    def write(data):
+        writes.append(data)
+        if len(writes) > 1:
+            raise BrokenPipeError
+        # No live events can drain while the writer is still handling hello.
+        for _ in range(c.buffer.maxlen + 1):
+            c.emit({"type": "tool_output", "delta": "x"})
+
+    sink = SimpleNamespace(wfile=SimpleNamespace(write=write, flush=lambda: None), send_response=lambda code: None,
+                           send_header=lambda *args: None, end_headers=lambda: None)
+    server.Handler.events(sink, c, after=0)
+    assert len(writes) == 1 and b'"hello"' in writes[0]
+    assert not c.listeners and not c.questions._windows
+    assert c.replay_after(0) is None  # the reconnect needs a fresh snapshot
 
 
 def test_the_overview_only_passes_valid_sidebar_limits_to_the_page(client):
@@ -617,7 +685,10 @@ def test_what_a_turn_changed_is_shown_undone_and_rewound(project):
         status, back = project.request(at + "/rewind", {"n": 1, "what": "conversation"})
         assert status == 200 and back["text"] == "second" and back["conversation"] is True
         assert [e["text"] for e in back["history"] if e["type"] == "user"] == ["first"]
-        status, back = project.request(at + "/rewind", {"n": 0, "what": "code"})
+        status, shown = project.request(at + "/rewind-preview?n=0")
+        assert status == 200
+        body = {"n": 0, "what": "code", "revision": shown["revision"]}
+        status, back = project.request(at + "/rewind", body)
         assert status == 200 and back["files"] == 1 and back["text"] == "" and not (cwd / "a.txt").exists()
 
         status, ctx = project.request(at + "/context")

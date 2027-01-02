@@ -65,23 +65,24 @@ def test_browsing_sent_messages_preserves_the_saved_draft_until_edited(page, edi
     assert json.loads(workbench_state.read()["freehand.drafts"])[sid] == expected
 
 
-@pytest.mark.parametrize("reload_before_save", [False, True])
-def test_editing_the_oldest_draft_keeps_it_when_the_next_draft_is_saved(page, reload_before_save):
+@pytest.mark.parametrize("edit_first", [False, True])
+def test_saving_a_41st_draft_keeps_earlier_text_after_reload(page, edit_first):
     first = page.eval("draftKey()")
-    stored = {first: "first", **{f"chat-{i}": "older" for i in range(2, 41)}}
+    stored = {first: "first", **{f"chat-{i}": f"note {i}" for i in range(2, 41)}}
     page.eval(f"localStorage.setItem('freehand.drafts', JSON.stringify({json.dumps(stored)}))")
     assert page.eval("freehandStorage.flush()")
-    page.eval("setInput('just edited'); grow(); saveDrafts()")
-    assert page.eval("freehandStorage.flush()")
-    if reload_before_save:
-        page.navigate(page.eval("location.href"))
-        page.wait_for("input.value === 'just edited'")
+    page.navigate(page.eval("location.href"))
+    page.wait_for("input.value === 'first'")
+    if edit_first:
+        page.eval("setInput('just edited'); grow(); saveDrafts()")
+        stored[first] = "just edited"
     page.eval("drafts['chat-41'] = 'latest'; draftsTouched.add('chat-41'); saveDrafts()")
     assert page.eval("freehandStorage.flush()")
-    saved = json.loads(workbench_state.read()["freehand.drafts"])
-    assert len(saved) == 40
-    assert saved.get(first) == "just edited"
-    assert "chat-2" not in saved and saved["chat-41"] == "latest"
+    stored["chat-41"] = "latest"
+    assert json.loads(workbench_state.read()["freehand.drafts"]) == stored
+    page.navigate(page.eval("location.href"))
+    page.wait_for(f"input.value === '{stored[first]}'")
+    assert page.eval("drafts['chat-41']") == "latest"
 
 
 def paste_link(page, html, text, initial="", start=None):
@@ -598,6 +599,21 @@ def test_a_long_queued_message_opens_across_the_row_and_can_be_folded_after_scro
     page.eval("$('outbox').scrollTop = $('outbox').scrollHeight")
     ui.click(page, ".queue-more")
     assert page.eval("[...document.querySelectorAll('#outbox .queued')].filter(n => !n.hidden).length") == 1
+
+
+@pytest.mark.parametrize("width", [390, 1000])
+def test_the_message_keeps_its_room_beside_send_now_and_a_long_model_name(page, queued_session, width):
+    page.set_viewport(width, 700)
+    queued_session.send("Look into the uploads. " * 12)
+    queued_session.configure("model", "example/claude-opus-5.6-extended-thinking-research-edition")
+    queued_session.send("Then the README. " * 12, mode="queue")
+    page.wait_for("view.waiting.length === 2")
+    previews = "[...document.querySelectorAll('#outbox .queue-preview')].map(n => n.clientWidth)"
+    assert page.eval(previews)[0] > 110
+    ui.click(page, ".queue-more")
+    assert min(page.eval(previews)) > (110 if width == 390 else 300)
+    assert page.eval("$('outbox').scrollWidth <= $('outbox').clientWidth")
+    assert page.eval("document.querySelector('#outbox .queue-model').title").endswith("research-edition")
 
 
 def test_queued_effort_follows_the_message_across_reload_and_composer_changes(page, queued_session):

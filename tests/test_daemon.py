@@ -128,6 +128,47 @@ def test_ping_treats_an_incomplete_response_as_unavailable(monkeypatch):
     assert daemon.ping({}) is None
 
 
+def test_ping_never_goes_through_a_configured_http_proxy(monkeypatch):
+    import threading
+    import urllib.request
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    proxy_hits = []
+
+    class Target(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200 if self.path == "/api/ping" else 404)
+            self.end_headers()
+            self.wfile.write(b'{"build": "b", "busy": false}')
+
+        def log_message(self, *args):
+            pass
+
+    class RejectingProxy(Target):
+        def do_GET(self):
+            proxy_hits.append(self.path)
+            self.send_error(502)
+
+    target = HTTPServer(("127.0.0.1", 0), Target)
+    proxy = HTTPServer(("127.0.0.1", 0), RejectingProxy)
+    for server in (target, proxy):
+        threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+    try:
+        for name in ("HTTP_PROXY", "http_proxy"):
+            monkeypatch.setenv(name, f"http://127.0.0.1:{proxy.server_port}")
+        for name in ("NO_PROXY", "no_proxy"):
+            monkeypatch.delenv(name, raising=False)
+        # urlopen caches the proxies from its first call in the process, which would hide the ones set here
+        monkeypatch.setattr(urllib.request, "_opener", None)
+        answer = daemon.ping({"url": f"http://127.0.0.1:{target.server_port}/?token=t", "token": "t"})
+        assert proxy_hits == []
+        assert answer == {"build": "b", "busy": False}
+    finally:
+        for server in (target, proxy):
+            server.shutdown()
+            server.server_close()
+
+
 @pytest.mark.parametrize("status", [409, 403, 500])
 def test_a_refused_shutdown_never_starts_a_second_server(tmp_path, monkeypatch, status):
     state = {"url": "http://127.0.0.1:1/?token=t", "token": "t"}
@@ -259,3 +300,49 @@ def test_shutdown_keeps_server_when_a_terminal_starts_after_ping(tmp_path, monke
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def test_concurrent_background_requests_share_one_server(tmp_path, monkeypatch):
+    import subprocess
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    from freehand import session
+
+    monkeypatch.setenv("FREEHAND_WEB_BUILD", "concurrent-start")
+    session.save_setting("model_catalog_url", None)
+    start = threading.Barrier(2)
+    children = []
+    real_launch = daemon.osutil.popen_detached
+
+    def launch(*args, **kwargs):
+        # Make the ordinary interval before the daemon publishes web.json visible to both callers.
+        time.sleep(0.25)
+        proc = real_launch(*args, **kwargs)
+        children.append(proc)
+        return proc
+
+    def ensure(_):
+        start.wait(timeout=5)
+        return daemon.ensure(tmp_path)
+
+    monkeypatch.setattr(daemon.osutil, "popen_detached", launch)
+    try:
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(ensure, range(2)))
+        assert len(children) == 1
+        assert results[0]["url"] == results[1]["url"]
+        assert sorted(result["reused"] for result in results) == [False, True]
+        state = daemon.read_state()
+        assert state["url"] == results[0]["url"]
+        assert daemon.ping(state)["build"] == "concurrent-start"
+    finally:
+        for proc in children:
+            if proc.poll() is None:
+                # On Windows a venv python.exe is a launcher stub; kill the tree so its interpreter child exits too.
+                daemon.osutil.kill_tree(proc)
+        for proc in children:
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                daemon.osutil.kill_tree(proc)
+                proc.wait()

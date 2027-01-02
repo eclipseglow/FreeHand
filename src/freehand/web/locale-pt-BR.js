@@ -172,7 +172,9 @@ export default {
   "Add “$1”": "Adicionar “$1”",
   "Added": "Adicionado",
   "Additional folder added": "Pasta adicional adicionada",
+  "Additional folder added; file access is off": "Pasta adicional adicionada sem acesso aos arquivos",
   "Additional folder removed": "Pasta adicional removida",
+  "Additional folder removed and file access revoked": "Pasta adicional removida e acesso aos arquivos revogado",
   "Additional folders": "Pastas adicionais",
   "Additional folders…": "Pastas adicionais…",
   "Address": "Endereço",
@@ -595,12 +597,14 @@ export default {
   "Feedback added to draft": "Feedback adicionado ao rascunho",
   "Fetch": "Fazer fetch",
   "Fewer providers": "Menos provedores",
+  "File access allowed across this project": "Acesso aos arquivos permitido em todo o projeto",
+  "File access allowed for this conversation": "Acesso aos arquivos permitido nesta conversa",
+  "File access revoked": "Acesso aos arquivos revogado",
   "File path copied": "Caminho do arquivo copiado",
   "File preview": "Prévia do arquivo",
-  "File preview unavailable. Your selection has not changed.":
-    "Prévia do arquivo indisponível. Sua seleção não foi alterada.",
+  "File preview unavailable. Retry or uncheck the box to undo only the conversation.":
+    "Prévia indisponível. Tente novamente ou desmarque a caixa para desfazer apenas a conversa.",
   "Files": "Arquivos",
-  "Files are checked again when you confirm.": "Os arquivos são verificados novamente quando você confirma.",
   "Filter sessions": "Filtrar sessões",
   "Filter this folder": "Filtrar esta pasta",
   "Find in this conversation": "Localizar nesta conversa",
@@ -1120,6 +1124,8 @@ export default {
     + "then reopen its address."]:
     "Reinicie o serviço local para alterar as configurações de perguntas proativas. Pare e reinicie o "
       + "freehand web e abra o endereço novamente.",
+  "Restart the local service to revert files, or uncheck the box to undo only the conversation.":
+    "Reinicie o serviço local para reverter os arquivos ou desmarque a caixa para desfazer apenas a conversa.",
   ["Restart the local service to use next-question suggestions. Reloading the window only "
       + "refreshes the interface."]:
     "Reinicie o serviço local para usar as sugestões para a próxima pergunta. Recarregar a janela "
@@ -1167,6 +1173,9 @@ export default {
   "Review feedback": "Revisar feedback",
   "Reviewed ones leave this list; All still has them.": "Os itens revisados saem desta lista, mas continuam em Todos.",
   "Rewind": "Voltar no tempo",
+  "Rewound, but no saved context was found, so the model may still remember some of what came after this message.":
+    "A conversa voltou, mas nenhum contexto salvo foi encontrado; o modelo ainda pode se "
+      + "lembrar de parte do que veio depois desta mensagem.",
   "Rewound": "Voltou no tempo",
   "Room between lines of lists and messages": "Espaço entre linhas de listas e mensagens",
   "Run `gcloud auth application-default login`, and install freehand-ai[vertex].":
@@ -1293,9 +1302,6 @@ export default {
   "Some attachments could not be added. Remove or reattach the failed files before sending.":
     "Não foi possível adicionar alguns anexos. Remova ou anexe novamente os arquivos com falha "
       + "antes de enviar.",
-  "Some file changes may not be listed. Files are checked again when you confirm.":
-    "Algumas alterações nos arquivos podem não aparecer na lista. Os arquivos serão verificados "
-      + "novamente quando você confirmar.",
   "Some models have no known price, so the totals leave them out.":
     "Os preços de alguns modelos são desconhecidos, por isso eles ficam de fora dos totais.",
   "Some models have unknown pricing; totals are incomplete.":
@@ -1375,6 +1381,8 @@ export default {
   "The editor that Open in editor uses": "O editor usado pela opção Abrir no editor",
   "The file checkpoint is still being saved. Only the conversation will be undone.":
     "O ponto de verificação dos arquivos ainda está sendo salvo. Somente a conversa será desfeita.",
+  "The file preview changed. Review the updated list before confirming.":
+    "A prévia dos arquivos mudou. Confira a lista atualizada antes de confirmar.",
   "The files could not be restored: Cannot restore $1: a folder is in the way. No files were changed.":
     "Não foi possível restaurar os arquivos: uma pasta impede a restauração de $1. Nenhum arquivo "
       + "foi alterado.",
@@ -1437,13 +1445,13 @@ export default {
     "Este arquivo é binário ou não contém texto em UTF-8. Baixe o arquivo ou abra-o em um aplicativo.",
   "This is the folder Freehand was opened in: it stays":
     "Esta é a pasta em que o Freehand foi aberto. Ela será mantida",
-  ["This may increase your costs. Each suggestion sends recent messages to that conversation's model in "
-    + "a separate request, not included in its cost counter. Cancelling cannot undo tokens already billed. "
-    + "Suggestions never send themselves."]:
-    "Isso pode aumentar seus custos. Cada sugestão envia o texto recente da conversa ao modelo da "
-      + "respectiva conversa em uma solicitação separada, que não entra no contador de custos da conversa. O "
-      + "cancelamento não reverte a cobrança de tokens já faturados. As sugestões nunca são enviadas "
-      + "automaticamente.",
+  ["Each suggestion sends the conversation to its model once more, in a separate request not included "
+    + "in its cost counter. Freehand sends it only when the prompt cache should cover most of it, and "
+    + "stops in a conversation where that fails. It can still add some cost. Suggestions never send themselves."]:
+    "Cada sugestão envia a conversa mais uma vez ao modelo dela, em uma solicitação separada que não "
+      + "entra no contador de custos. O Freehand só a envia quando o cache de prompts deve cobrir a maior "
+      + "parte, e para de sugerir em uma conversa em que isso falha. Ainda assim, pode haver algum custo. As "
+      + "sugestões nunca são enviadas sozinhas.",
   "This model inherits connection defaults. Empty output uses the runtime default.":
     "Este modelo herda os padrões da conexão. Se o campo de saída ficar em branco, será usado o "
       + "padrão do ambiente de execução.",
@@ -1454,10 +1462,6 @@ export default {
       + "edições manuais posteriores serão perdidas.",
   "This restores the file as it was before your last message.":
     "O arquivo será restaurado ao estado anterior à sua última mensagem.",
-  ["This running service cannot preview this message. You can still choose whether to revert "
-      + "files; they will be checked when you confirm."]:
-    "O serviço em execução não pode mostrar uma prévia desta mensagem. Você ainda pode escolher se "
-      + "quer reverter os arquivos. Eles serão verificados quando você confirmar.",
   ["This running service cannot queue a separate turn. Your message has not been sent. Wait for "
       + "running tasks to finish, then restart the local service; reloading the window is not enough."]:
     "O serviço em execução não pode colocar um turno separado na fila. Sua mensagem não foi "
@@ -1488,6 +1492,8 @@ export default {
     "Ferramentas de servidores MCP. O modelo as acessa pelo bash com freehand mcp.",
   "Trash": "Lixeira",
   "Trash is empty.": "A lixeira está vazia.",
+  "Retry compaction and continue": "Tentar compactar de novo e continuar",
+  "Your messages are saved. Retrying may incur charges.": "Mensagens salvas. Uma nova tentativa pode gerar cobranças.",
   "Try again": "Tentar novamente",
   "Turn on the models to list. Until then the picker shows everything the service offers.":
     "Ative os modelos que devem aparecer na lista. Até lá, o seletor mostrará tudo o que o serviço oferece.",
@@ -1921,4 +1927,23 @@ export default {
   "Temporary: not saved, and cleared when the page reloads":
     "Temporário: não é salvo e é apagado ao recarregar a página",
   "ask a side question without interrupting the model": "fazer uma pergunta paralela sem interromper o modelo",
+  "Add files and more": "Adicionar arquivos e mais",
+  "Send now": "Enviar agora",
+  "Stop the current step and send the waiting messages now":
+    "Parar a etapa atual e enviar agora as mensagens em espera",
+  "The model has read it already.": "O modelo já leu a mensagem.",
+  "Previous slide": "Slide anterior",
+  "Next slide": "Próximo slide",
+  "Hidden slide": "Slide oculto",
+  "Formula without a saved result": "Fórmula sem resultado salvo",
+  "No slides to display": "Nenhum slide para exibir",
+  "Partial preview. Open the file in its app to see everything.":
+    "Prévia parcial. Abra o arquivo no aplicativo dele para ver tudo.",
+  "Chart": "Gráfico",
+  "Diagram": "Diagrama",
+  "Picture": "Imagem",
+  "Embedded object": "Objeto incorporado",
+  "Shape": "Forma",
+  "This document could not be previewed. Download it or open it with an app instead.":
+    "Não foi possível exibir a prévia deste documento. Baixe o documento ou abra-o em um aplicativo.",
 };
