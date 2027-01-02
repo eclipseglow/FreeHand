@@ -5,12 +5,14 @@ const allowed = (key) => key.startsWith("freehand.") || ["folded", "next", "nosi
 const object = (value) => value && typeof value === "object" && !Array.isArray(value);
 function read(file, onDamaged) {
   let raw;
-  try { raw = fs.readFileSync(file, "utf8"); } catch (error) {
+  try { raw = fs.readFileSync(file); } catch (error) {
     if (error.code === "ENOENT") return {};
     throw error;
   }
   try {
-    const data = JSON.parse(raw);
+    // Lossy decoding can turn damaged bytes inside a string into syntactically valid JSON.
+    if (!require("node:buffer").isUtf8(raw)) throw new SyntaxError("Invalid UTF-8 in the draft recovery file");
+    const data = JSON.parse(raw.toString("utf8"));
     if (!object(data)) throw new SyntaxError("Expected an object in the draft recovery file");
     return data;
   } catch (error) {
