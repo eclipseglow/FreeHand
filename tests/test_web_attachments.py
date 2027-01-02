@@ -467,3 +467,12 @@ def test_wrapped_text_files_scroll_without_pushing_send_off_screen(attachments):
       return list.scrollTop > 0 && list.lastElementChild.getBoundingClientRect().bottom <=
         list.getBoundingClientRect().bottom && send.top >= 0 && send.bottom <= innerHeight;
     })()""")
+    page.eval("setInput(('Long reply 漢字🙂' + String.fromCharCode(10)).repeat(90)); grow()")
+    for width, height in ((420, 480), (700, 600), (320, 340), (1280, 900)):
+        page.set_viewport(width, height)
+        page.wait_for("input.scrollHeight > input.clientHeight && input.clientHeight >= 32")
+        assert page.eval("""(() => {
+          const box = $('send').getBoundingClientRect();
+          return box.bottom <= innerHeight && $('thumbs').clientHeight >= 36 &&
+            $('send').contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+        })()""")
