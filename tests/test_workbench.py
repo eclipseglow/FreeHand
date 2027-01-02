@@ -354,6 +354,20 @@ def test_only_inactive_clients_lose_old_revisions(monkeypatch):
     assert json.loads(workbench_state.read()["freehand.drafts"]) == {"x": "saved"}
 
 
+def test_revisions_added_by_an_older_build_after_migration_also_expire(monkeypatch):
+    from types import SimpleNamespace
+
+    workbench_state.patch({"theme": "dark"}, "current", 1)
+    with workbench_state.connect() as db:
+        db.execute("INSERT INTO revisions VALUES ('theme', 'older-build', 5)")
+    future = workbench_state.time.time() + 32 * 86400
+    monkeypatch.setattr(workbench_state, "time", SimpleNamespace(time=lambda: future))
+    workbench_state.patch({"sidebar": "left"}, "current", 2)
+    with workbench_state.connect() as db:
+        assert db.execute("SELECT client FROM revisions WHERE client='older-build'").fetchall() == []
+    assert workbench_state.read()["theme"] == "dark"
+
+
 def test_out_of_order_unload_writes_cannot_replace_newer_draft():
     workbench_state.patch({"freehand.drafts": {"A": "new"}}, "tab", 2)
     workbench_state.patch({"freehand.drafts": {"A": "old", "B": "other"}}, "tab", 1)

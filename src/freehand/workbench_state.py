@@ -44,6 +44,11 @@ def _touch_client(db: sqlite3.Connection, client: str) -> None:
         db.execute("CREATE INDEX revisions_by_client ON revisions(client)")
         db.execute("CREATE INDEX clients_by_day ON revision_clients(last_day)")
         db.execute("INSERT INTO revision_clients SELECT DISTINCT client, ? FROM revisions", (day,))
+    # Older builds can share this profile and only write revisions. Register those clients too,
+    # without scanning the entire revisions table again on subsequent launches.
+    db.execute("CREATE TRIGGER IF NOT EXISTS register_revision_client AFTER INSERT ON revisions "
+               "WHEN NOT EXISTS (SELECT 1 FROM revision_clients WHERE client = NEW.client) "
+               "BEGIN INSERT INTO revision_clients VALUES (NEW.client, CAST(strftime('%s','now') AS INT) / 86400); END")
     db.execute("INSERT INTO revision_clients VALUES (?, ?) ON CONFLICT(client) DO UPDATE SET last_day=excluded.last_day "
                "WHERE last_day < excluded.last_day", (client, day))
     cutoff = day - 30
