@@ -176,6 +176,12 @@ def test_image_zoom_controls_pan_keyboard_and_reopen(page):
     attach_images(page, [(1800, 1200, 'Zoom me.png')])
     click(page, '.image-preview')
     fitted = picture_rect(page)
+    assert page.eval("""['.picture-zoom-out', '.picture-zoom-in'].every(selector => {
+      const button = dialog.querySelector(selector), box = button.getBoundingClientRect();
+      const mark = button.querySelector('path')?.getBoundingClientRect();
+      return mark && Math.abs(mark.top + mark.bottom - box.top - box.bottom) < 1
+        && Math.abs(mark.left + mark.right - box.left - box.right) < 1;
+    })""")
     click(page, '.picture-scale')
     assert page.eval('dialog.open')
     click(page, '.picture-zoom-in')

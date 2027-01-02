@@ -1167,10 +1167,9 @@ dialog.picture::backdrop { background: rgba(10, 10, 14, .78); }
                    color: inherit; background: rgba(255, 255, 255, .1); font-size: var(--text-s); cursor: pointer; }
 .picture-control:hover:not(:disabled) { color: inherit; background: rgba(255, 255, 255, .2); }
 .picture-control:disabled { opacity: .35; cursor: default; }
-.picture-zoom-in, .picture-zoom-out { font-size: var(--text-2xl); }
 .picture-scale { min-width: 4em; text-align: center; font-size: var(--text-s); font-variant-numeric: tabular-nums; }
 .picture-actions { display: flex; gap: 4px; padding-left: 12px; border-left: 1px solid rgba(255, 255, 255, .24); }
-.picture-actions .icon, .picture-close { width: 32px; padding: 0; }
+.picture-header .icon { width: 32px; padding: 0; }
 .picture-menu { cursor: default; color: var(--ink); }
 .picture-menu kbd { margin-left: auto; color: var(--muted); font: inherit; font-size: var(--text-s); }
 .picture-stage { grid-area: 2 / 1; display: flex; align-items: center; justify-content: center; min-width: 0;
