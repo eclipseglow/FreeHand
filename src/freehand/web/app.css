@@ -1973,6 +1973,7 @@ dialog.palette input.palette-search:focus { border-color: var(--muted); box-shad
    place, and adding one as a grid of services, then a short form */
 dialog.settings .models-hero { display: flex; align-items: center; gap: 16px; margin-bottom: 36px; padding: 20px 22px;
   border: 1px solid var(--set-line); border-radius: var(--radius-xl); background: var(--set-card); }
+dialog.settings .signin-notice p.lede { margin-top: 0; }
 dialog.settings .signin-notice + .models-hero { margin-top: 12px; }
 dialog.settings .models-hero > .what { flex: 1; min-width: 0; font-size: var(--text-l); color: var(--soft); }
 dialog.settings .models-hero .eyebrow { display: block; font-size: var(--text-s); color: var(--muted); }

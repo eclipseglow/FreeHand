@@ -1,4 +1,4 @@
-"""Sign-in feedback must be visible even when the action is at the bottom of a short Settings page."""
+"""Sign-in feedback layout and visibility in Settings."""
 from __future__ import annotations
 
 import pytest
@@ -46,4 +46,21 @@ def test_signin_notice_scrolls_into_view(client, chrome_page, monkeypatch, immed
     assert page.eval(visible)
     assert page.eval("document.querySelector('.signin-notice').getBoundingClientRect().bottom < "
                      "document.querySelector('.models-hero').getBoundingClientRect().top")
+    assert not page.exceptions
+
+
+def test_signin_message_aligns_with_link(client, chrome_page, monkeypatch):
+    monkeypatch.setattr(client.hub, "sign_in", lambda: {"url": "https://example.invalid/login"})
+    page = chrome_page
+    start(page, client, wb.create(client))
+    page.eval("window.open = () => null; void openSettings('account', 'chatgpt')")
+    button = "document.querySelector('.models-simple .settings-actions button.ink')"
+    page.wait_for(f"Boolean({button})")
+    page.eval(button + ".click()")
+    page.wait_for("Boolean(document.querySelector('.signin-notice a'))")
+    message, link = page.eval("""Array.from(document.querySelector('.signin-notice').children, node => {
+      const rect = node.getBoundingClientRect();
+      return rect.top + rect.height / 2;
+    })""")
+    assert abs(message - link) < 1
     assert not page.exceptions
