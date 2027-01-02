@@ -440,6 +440,7 @@ class Controller:
             self._deliveries.append((event, list(self.listeners)))
             if len(self._deliveries) > 1:
                 return
+        interrupted: BaseException | None = None
         while True:
             current, listeners = self._deliveries[0]
             for listener in listeners:
@@ -447,10 +448,16 @@ class Controller:
                     listener(current)
                 except Exception:  # noqa: BLE001  (an interface that went away must not stop the turn)
                     pass
+                except BaseException as exc:
+                    # Propagate cancellation, but do not strand concurrent emitters behind this callback.
+                    if interrupted is None:
+                        interrupted = exc
             with self.lock:
                 self._deliveries.popleft()
                 if not self._deliveries:
-                    return
+                    break
+        if interrupted is not None:
+            raise interrupted
 
     def _reply_written(self, start: int, size: int) -> bool:
         # The agent appends to items before writing the assistant record. Only the latter is visible to history.

@@ -106,6 +106,25 @@ def test_concurrent_events_reach_every_listener_in_replay_order(client):
     assert seen == [event["seq"] for event in c.replay_after(0)] == [1, 2]
 
 
+def test_cancelled_listener_does_not_strand_nested_or_later_events(client):
+    from asyncio import CancelledError
+
+    sid = client.request("/api/sessions", {"project": None})[1]["id"]
+    c = client.hub.controller(sid)
+    seen = []
+
+    def cancel(event):
+        if event["seq"] == 1:
+            c.emit({"type": "flags"})
+            raise CancelledError
+
+    c.listeners.extend([cancel, lambda event: seen.append(event["seq"])])
+    with pytest.raises(CancelledError):
+        c.emit({"type": "flags"})
+    c.emit({"type": "flags"})
+    assert seen == [1, 2, 3]
+
+
 def test_desktop_quit_checks_terminals_again_at_shutdown(client, monkeypatch):
     stopped = []
     client.hub.on_shutdown = lambda: stopped.append(True)
