@@ -3,8 +3,24 @@ const fs = require("node:fs");
 const path = require("node:path");
 const allowed = (key) => key.startsWith("freehand.") || ["folded", "next", "noside"].includes(key);
 const object = (value) => value && typeof value === "object" && !Array.isArray(value);
-function read(file) {
-  try { const data = JSON.parse(fs.readFileSync(file, "utf8")); return object(data) ? data : {}; } catch { return {}; }
+function read(file, onDamaged) {
+  let raw;
+  try { raw = fs.readFileSync(file, "utf8"); } catch (error) {
+    if (error.code === "ENOENT") return {};
+    throw error;
+  }
+  try {
+    const data = JSON.parse(raw);
+    if (!object(data)) throw new SyntaxError("Expected an object in the draft recovery file");
+    return data;
+  } catch (error) {
+    // A save or ack must not replace bytes we couldn't read. Only startup can notify the user.
+    if (!(error instanceof SyntaxError) || !onDamaged) throw error;
+    const backup = `${file}.damaged-${require("node:crypto").randomUUID()}`;
+    fs.renameSync(file, backup);
+    onDamaged(backup);
+    return {};
+  }
 }
 function write(file, data) {
   const encoded = JSON.stringify(data);
