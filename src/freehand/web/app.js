@@ -936,7 +936,7 @@ function paceFrame(now) {
     if (!p.node.isConnected) { view.paced.delete(p); continue; }
     const behind = p.raw.length - p.shown;
     if (!picked.isCollapsed && p.node.contains(picked.anchorNode)) {
-      more ||= p.drawn < p.raw.length || p.closed;
+      if (p.drawn < p.raw.length || p.closed) document.addEventListener("selectionchange", pace, { once: true });
       continue;
     }
     if (behind > 0 && (view.replaying || calm() || p.node.closest("details:not([open])"))) p.shown = p.raw.length;

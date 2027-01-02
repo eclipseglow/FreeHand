@@ -32,6 +32,26 @@ function page(cost) {
 }
 
 const cases = {
+  selected_reply() {
+    const p = page(0);
+    let wake;
+    p.context.document = { addEventListener(name, callback) {
+      assert.equal(name, "selectionchange");
+      wake = callback;
+    } };
+    p.text.node.contains = () => true;
+    p.context.getSelection = () => ({ isCollapsed: false });
+    p.context.feed(p.text, "still streaming");
+    p.context.closePaced(p.text);
+    assert.ok(p.frame());
+    assert.equal(p.frame(), false, "no more frames while selection blocks the only reply");
+    assert.equal(p.ended.length, 0);
+    p.context.getSelection = () => ({ isCollapsed: true });
+    wake();
+    for (let i = 0; i < 60 && p.frame(); i += 1) {}
+    assert.equal(p.ended.length, 1);
+  },
+
   quick_draws() {
     const p = page(0.5);
     p.context.feed(p.text, "word ".repeat(600));
