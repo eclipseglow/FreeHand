@@ -313,6 +313,7 @@ class Controller:
         self.fresh = not resumed or not self.agent.items
         self.snaps = Snapshots(session_dir, Path(self.agent.cfg.get("workdir") or cwd))
         self.listeners: list[Callable[[dict[str, Any]], Any]] = []
+        self._deliveries: deque[tuple[dict[str, Any], list[Callable]]] = deque()
         self.busy = False
         self.stopping = False
         self.send_next = False                  # "Send now": once the turn has stopped, go on with what waits
@@ -434,12 +435,22 @@ class Controller:
                 except OSError:
                     pass  # Still deliver the in-memory copy to any connected tab.
             self.buffer.append(event)
-            listeners = list(self.listeners)
-        for listener in listeners:
-            try:
-                listener(event)
-            except Exception:  # noqa: BLE001  (an interface that went away must not stop the turn)
-                pass
+            # Register in sequence order. The first emitter drains the queue, including nested emits,
+            # without holding the session lock across listener callbacks.
+            self._deliveries.append((event, list(self.listeners)))
+            if len(self._deliveries) > 1:
+                return
+        while True:
+            current, listeners = self._deliveries[0]
+            for listener in listeners:
+                try:
+                    listener(current)
+                except Exception:  # noqa: BLE001  (an interface that went away must not stop the turn)
+                    pass
+            with self.lock:
+                self._deliveries.popleft()
+                if not self._deliveries:
+                    return
 
     def _reply_written(self, start: int, size: int) -> bool:
         # The agent appends to items before writing the assistant record. Only the latter is visible to history.
