@@ -94,6 +94,8 @@ def test_bash_startup_defers_input_but_not_terminal_reports():
     term._ready = threading.Event()
     writes = []
     term._write = writes.append
+    term.write("sleep 9\r")
+    term.write("\x03")
     term.write("echo fh-$((6*7))-mark")
     term.write("\r")
     term.write("\x1b[1;1R")

@@ -138,6 +138,11 @@ class Terminal:
         if self._starting is not None and not re.fullmatch(r"\x1b\[(?:\?1;2c|\d+;\d+R|0n)", text):
             with self._input_lock:
                 if self._starting is not None:
+                    # Nothing queued here has reached Bash. A startup interrupt cancels it locally;
+                    # sending ^C in the same write as the next line makes Readline discard that line too.
+                    if data == b"\x03":
+                        self._starting.clear()
+                        return
                     if len(self._starting) + len(data) > 65536:
                         raise ValueError("Terminal input is limited to 64 KB while Bash starts.")
                     self._starting.extend(data)
