@@ -2941,10 +2941,7 @@ function drawFilePreview() {
       previewFile(available[n].sid, available[n].path);
       $("drawer-tools").querySelector('[role="tab"][aria-selected="true"]')?.focus();
     });
-    const close = el("button", "icon", "×");
-    close.type = "button";
-    close.setAttribute("aria-label", `Close ${baseName(label)}`);
-    close.addEventListener("click", () => {
+    const close = previewIcon("close", `Close ${baseName(label)}`, () => {
       savePreviewScroll();
       fileTabs.splice(fileTabs.indexOf(t), 1);
       releaseOffice(t);

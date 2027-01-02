@@ -345,9 +345,13 @@ def test_document_layout_and_responsive_chrome(preview, launches, theme):
     for width in [1440, 390, 320]:
         page.set_viewport(width, 960 if width > 1000 else 700)
         assert page.eval("""(() => {
+          const close = document.querySelector('.file-tab.current > .icon'), box = close.getBoundingClientRect();
+          const mark = close.querySelector('path')?.getBoundingClientRect();
           const drawer = $('drawer').getBoundingClientRect();
           const frame = document.querySelector('.preview-pdf').getBoundingClientRect();
-          return frame.height >= drawer.height - 100 && Math.abs(frame.bottom - drawer.bottom) < 2
+          return mark && Math.abs(mark.top + mark.bottom - box.top - box.bottom) < 1
+            && Math.abs(mark.left + mark.right - box.left - box.right) < 1
+            && frame.height >= drawer.height - 100 && Math.abs(frame.bottom - drawer.bottom) < 2
             && document.documentElement.scrollWidth <= innerWidth
             && $('drawer-body').scrollHeight <= $('drawer-body').clientHeight + 1;
         })()""")
