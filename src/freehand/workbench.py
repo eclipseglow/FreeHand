@@ -649,7 +649,7 @@ class Workbench:
                                  "--", *paths)
             return {"patch": patch[:400_000], "cut": len(patch) > 400_000, "path": path}
         if action == "terminals":
-            terms = [t for t in self.terminals.values()
+            terms = [t for t in list(self.terminals.values())
                      if t.owner == c.dir.name and (not data.get("id") or data["id"] == t.id)]
             if data.get("summary") == "1":
                 # The panel polls the selected terminal separately, starting at its own cursor.
