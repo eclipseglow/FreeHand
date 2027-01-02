@@ -34,6 +34,8 @@
     if (reset.size) keep("freehand.keybindings", saved);
   }
   let selected = "files";
+  // Only clicks on the same start page share a session. Leaving and returning invalidates even the same path.
+  let openingFiles = null, workbenchRequest = 0;
   // a commit message being written outlives the Git panel being drawn again (a stage, an unstage, a refresh), one per
   // repository; it is let go once committed
   const commitDrafts = new Map(Object.entries(recall("freehand.commitDrafts", {})));
@@ -310,7 +312,24 @@
     const section = sections.find(([id]) => id === key);
     if (!section) return;
     selected = key;
-    const sid = view.session;
+    const request = ++workbenchRequest;
+    let sid = view.session;
+    if (key === "files" && !sid && view.cwd && !view.nextWorktree) {
+      try {
+        // openSession() closes the previous drawer, so finish creating and opening the session before drawing this one.
+        // ensureSession(openSession's carry mode) keeps the start page's draft and attachments in the new conversation.
+        if (openingFiles?.load !== sessionLoad) {
+          const pending = openingFiles = { load: sessionLoad, ready: ensureSession() };
+          const clear = () => { if (openingFiles === pending) openingFiles = null; };
+          pending.ready.then(clear, clear);
+        }
+        if (!await openingFiles.ready || request !== workbenchRequest) return;
+        sid = view.session;
+      } catch (error) {
+        if (request === workbenchRequest) toast(error.message);
+        return;
+      }
+    }
     const body = el("div", "workbench");
     body.dataset.section = key;
     openDrawer("workbench", section[1], [iconButton("refresh", "Refresh", () => open(key), "refresh")],
@@ -578,7 +597,7 @@
             ["Open in editor", () => editor(f.path, 1, sid)], "-", ["Copy path", () => copy(f.path, "path copied")]]);
         } else {
           const extra = [["Save as…", () => saveAs(f.path, sid)], ["Feedback", () => feedback(f.path)]];
-          void fileMenu(anchor, sid, f.path, extra);
+          void fileMenu(anchor, sid, fileHref(f.path), extra);
         }
       };
       const render = () => {
@@ -590,7 +609,7 @@
           const item = el("div", "file-row");
           const name = button("", async () => {
             select1(item);
-            if (f.directory) { folder = f.path; await load(); } else previewFile(sid, f.path);
+            if (f.directory) { folder = f.path; await load(); } else previewFile(sid, fileHref(f.path));
           }, f.directory ? "file-name folder" : "file-name");
           name.replaceChildren(el("span", "", f.name));
           // the same coloured mark a file has where a reply or a tab names it
@@ -776,7 +795,7 @@
             if (diff.cut) patch.append(text("Diff truncated"));
             list.querySelectorAll(".wb-row").forEach((r) => r.classList.toggle("on", r.dataset.path === file.path));
             detail.replaceChildren(row(text(staged ? "Staged" : "Working tree"),
-              button("Preview", () => previewFile(sid, data.root + "/" + file.path)),
+              button("Preview", () => previewFile(sid, fileHref(data.root + "/" + file.path))),
               button("Feedback", () => feedback(file.path)),
               button("Editor", () => editor(data.root + "/" + file.path, 1, sid))), patch);
           };

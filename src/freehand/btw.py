@@ -78,6 +78,24 @@ class Question:
         extra = {k: v for k, v in (self.cfg.get("request_extra") or {}).items() if k not in NOT_SENT}
         return extra if "claude" in str(self.cfg.get("model")).lower() else {**extra, "tool_choice": "none"}
 
+    def prepare(self, agent: Agent, instruction: str) -> SummaryRequest:
+        """Put the conversation's own request on a disposable agent, never on the live one, with *instruction* and the
+        question after it."""
+        provider = self.cfg.get("provider") or providers.RESPONSES
+        agent.cfg.update(self.cfg)
+        agent.cfg.update(workdir=str(agent.h.parent), stream=True, stream_idle_timeout_ms=TIMEOUT * 1000,
+                         request_extra=self.extra())
+        if agent.cfg.get("reasoning_effort") == "persistent":  # no autonomous clock on a side question
+            agent.cfg["reasoning_effort"] = "low"
+        agent.provider = PROVIDERS[provider]()
+        agent.meta["session_id"] = self.session_id
+        request = agent._summary_request = SummaryRequest(agent)
+        request.prompt, request.tools, request.request_ends = self.prompt, self.tools, self.request_ends
+        request.items = imagefiles.outgoing(self, provider)
+        agent.provider.pair_calls(request.items, "[still pending in the main conversation]")
+        request.items.append(agent.provider.user([{"type": "input_text", "text": instruction + self.text}]))
+        return request
+
     def answer(self, delta: Callable[[str], None] | None = None) -> str:
         provider = self.cfg.get("provider") or providers.RESPONSES
         if provider not in PROVIDERS:
@@ -99,19 +117,8 @@ class Question:
             with tempfile.TemporaryDirectory(prefix="freehand-btw-") as td:
                 agent = self.agent = Agent(Path(td) / "request")  # its sibling trace is temporary too
                 agent.log_to_stderr = False
-                agent.cfg.update(self.cfg)
-                agent.cfg.update(workdir=td, stream=True, stream_idle_timeout_ms=TIMEOUT * 1000,
-                                 request_extra=self.extra())
-                if agent.cfg.get("reasoning_effort") == "persistent":  # no autonomous clock on a side question
-                    agent.cfg["reasoning_effort"] = "low"
-                agent.provider = PROVIDERS[provider]()
-                agent.meta["session_id"] = self.session_id
+                request = self.prepare(agent, PROMPT)
                 agent.stream_listener = stream
-                request = agent._summary_request = SummaryRequest(agent)
-                request.prompt, request.tools, request.request_ends = self.prompt, self.tools, self.request_ends
-                request.items = imagefiles.outgoing(self, provider)
-                agent.provider.pair_calls(request.items, "[still pending in the main conversation]")
-                request.items.append(agent.provider.user([{"type": "input_text", "text": PROMPT + self.text}]))
                 if not self.stopped.is_set():
                     token, kind = agent.credentials()
                     agent.meta["auth"] = kind

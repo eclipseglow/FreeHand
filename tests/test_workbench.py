@@ -238,6 +238,44 @@ def test_discard_retargeted_link_preserves_edit_to_its_new_target(client):
     assert link.readlink() == Path("first.txt")
 
 
+def test_terminal_list_omits_output_and_the_selected_poll_keeps_its_cursor(client, monkeypatch):
+    from types import SimpleNamespace
+
+    sid, other = create(client), create(client, True)
+    terminal = SimpleNamespace(id="one", name="Shell", cwd="project", owner=sid, close=lambda: None,
+                               read=lambda after: {"output": "hello"[after:], "cursor": 5})
+    monkeypatch.setitem(client.hub.workbench.terminals, terminal.id, terminal)
+    assert get(client, "terminals", sid, summary="1")[1]["items"] == [{"id": "one", "name": "Shell", "cwd": "project"}]
+    assert get(client, "terminals", sid)[1]["items"] == [{"output": "hello", "cursor": 5}]
+    assert get(client, "terminals", sid, id="one", after=2)[1]["items"] == [{"output": "llo", "cursor": 5}]
+    assert not get(client, "terminals", other, summary="1")[1]["items"]
+    assert not get(client, "terminals", other, id="one")[1]["items"]
+
+
+def test_terminal_summary_tolerates_a_tab_closing_during_the_owner_check(client, monkeypatch):
+    from types import SimpleNamespace
+
+    sid = create(client)
+    terms = client.hub.workbench.terminals
+
+    class ClosingTab:
+        id, name, cwd = "one", "開発", "project"
+
+        @property
+        def owner(self):
+            terms.pop("two", None)
+            return sid
+
+        def close(self):
+            pass
+
+    monkeypatch.setitem(terms, "one", ClosingTab())
+    monkeypatch.setitem(terms, "two", SimpleNamespace(id="two", owner=sid, name="second", cwd="project"))
+    status, summary = get(client, "terminals", sid, summary="1")
+    assert status == 200 and [item["id"] for item in summary["items"]] == ["one", "two"]
+    assert len(get(client, "terminals", sid, summary="1")[1]["items"]) == 1
+
+
 def test_terminal_interaction_interrupt_and_owner_isolation(client):
     sid, other = create(client), create(client, True)
     status, terminal = post(client, "terminal", sid, action="start")
@@ -331,6 +369,52 @@ def test_state_bad_values_are_transactional():
     assert json.loads(workbench_state.read()["freehand.drafts"])["A"] == "kept"
     with pytest.raises(workbench.WorkbenchError):
         workbench.parse_mcp("test", "missing-equals")
+
+
+def test_only_inactive_clients_lose_old_revisions(monkeypatch):
+    from types import SimpleNamespace
+
+    day = int(time.time() // 86400)  # The legacy-write trigger uses SQLite's real clock.
+    monkeypatch.setattr(workbench_state, "time", SimpleNamespace(time=lambda: day * 86400))
+    with workbench_state.connect() as db:
+        db.execute("INSERT INTO revisions VALUES ('theme', 'legacy', 5)")
+    workbench_state.patch({"theme": "stale"}, "legacy", 4)
+    assert "theme" not in workbench_state.read()
+    workbench_state.patch({"freehand.drafts": {"x": "saved"}}, "closed", 1)
+    workbench_state.patch({"theme": "dark"}, "active", 2)
+    day += 20
+    workbench_state.patch({"sidebar": "left"}, "active", 3)
+    day += 11
+    workbench_state.patch({"theme": "stale"}, "active", 1)
+    with workbench_state.connect() as db:
+        assert db.execute("SELECT DISTINCT client FROM revisions").fetchall() == [("active",)]
+    assert workbench_state.read()["theme"] == "dark"
+    assert json.loads(workbench_state.read()["freehand.drafts"]) == {"x": "saved"}
+
+
+def test_revisions_added_by_an_older_build_after_migration_also_expire(monkeypatch):
+    from types import SimpleNamespace
+
+    workbench_state.patch({"theme": "dark"}, "current", 1)
+    with workbench_state.connect() as db:
+        db.execute("INSERT INTO revisions VALUES ('theme', 'older-build', 5)")
+    future = workbench_state.time.time() + 32 * 86400
+    monkeypatch.setattr(workbench_state, "time", SimpleNamespace(time=lambda: future))
+    workbench_state.patch({"sidebar": "left"}, "current", 2)
+    with workbench_state.connect() as db:
+        assert db.execute("SELECT client FROM revisions WHERE client='older-build'").fetchall() == []
+    assert workbench_state.read()["theme"] == "dark"
+
+
+def test_an_active_older_build_keeps_its_draft_revision_after_cleanup():
+    workbench_state.patch({"freehand.drafts": {"A": "new"}}, "legacy", 1)
+    with workbench_state.connect() as db:
+        db.execute("UPDATE revision_clients SET last_day = last_day - 31 WHERE client = 'legacy'")
+        # An older build replaces the sequence number without updating revision_clients itself.
+        db.execute("INSERT OR REPLACE INTO revisions VALUES (?, 'legacy', 3)", ("freehand.drafts\x1fA",))
+    workbench_state.patch({"sidebar": "left"}, "current", 1)
+    workbench_state.patch({"freehand.drafts": {"A": "late"}}, "legacy", 2)
+    assert json.loads(workbench_state.read()["freehand.drafts"]) == {"A": "new"}
 
 
 def test_out_of_order_unload_writes_cannot_replace_newer_draft():

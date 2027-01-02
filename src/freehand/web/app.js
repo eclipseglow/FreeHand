@@ -14,6 +14,13 @@ const ICONS = {
   menu: "M4 7h16M4 12h16M4 17h16", more: "M5 12h.01M12 12h.01M19 12h.01", send: "M12 19V5M5 12l7-7 7 7",
   moreVertical: "M12 5h.01M12 12h.01M12 19h.01", overview: "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5",
   stop: "M8.5 8.5h7v7h-7z", close: "M6 6l12 12M18 6L6 18", check: "M5 12.5l4.5 4.5L19 7.5",
+  clip: "M19.5 11.5l-7.8 7.8a4.6 4.6 0 0 1-6.5-6.5l8.2-8.2a3.1 3.1 0 0 1 4.4 4.4l-8.2 8.2"
+    + "a1.6 1.6 0 0 1-2.2-2.2l7.4-7.4",
+  bubble: "M5.5 5h13A1.5 1.5 0 0 1 20 6.5v9a1.5 1.5 0 0 1-1.5 1.5H12l-4 3.5V17H5.5"
+    + "A1.5 1.5 0 0 1 4 15.5v-9A1.5 1.5 0 0 1 5.5 5z",
+  book: "M6.5 4H19v16H6.5A1.5 1.5 0 0 1 5 18.5v-13A1.5 1.5 0 0 1 6.5 4z"
+    + "M5 18.5A1.5 1.5 0 0 1 6.5 17H19M9 8h6",
+  plug: "M9 3.5V8M15 3.5V8M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v3.5",
   plus: "M12 5v14M5 12h14", search: "M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM20 20l-4.4-4.4",
   chev: "M9 6l6 6-6 6", down: "M7 10l5 5 5-5", up: "M7 14l5-5 5 5", back: "M15 6l-6 6 6 6",
   external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
@@ -1538,7 +1545,7 @@ function sentFileList(files, remove) {
   list.setAttribute("aria-label", "Attached files");
   for (const [i, file] of files.entries()) {
     const pill = el(remove ? "span" : "button", "sent-file");
-    if (!remove) { pill.type = "button"; pill.dataset.file = file.path; }
+    if (!remove) { pill.type = "button"; pill.dataset.file = fileHref(file.path); }
     pill.title = file.path;
     const type = el("span", "sent-file-type");
     type.innerHTML = fileIcon(file.name);
@@ -1615,6 +1622,10 @@ function userNode(ev, sent) {
   return node;
 }
 
+// The document endpoints interpret paths as links. Escape literal percent signs in filesystem names.
+const fileHref = (path) => path.replaceAll("%", "%25");
+const fileDisplayPath = (href) => href.replaceAll("%25", "%");
+
 // Keep the session with the click: opening a menu or waiting for the OS must not follow a later session switch.
 async function fileAction(sid, path, action) {
   try {
@@ -1624,23 +1635,24 @@ async function fileAction(sid, path, action) {
   catch (err) { toast(err.message); }
 }
 
-async function fileMenu(anchor, sid, path, extra = []) {
+async function fileMenu(anchor, sid, path, extra = [], picture = null) {
+  const imageItems = picture?.naturalWidth ? [copyImageItem(picture)] : [];
   let info;
   try {
     info = await api(`/api/sessions/${sid}/file-info?path=${encodeURIComponent(path)}`);
   } catch (err) {
-    if (!err.location) return toast(err.message);
-    info = { ...err.location, locationOnly: true };
+    if (err.location) info = { ...err.location, locationOnly: true };
+    else if (!imageItems.length) return toast(err.message);
   }
   if (view.session !== sid || !anchor.isConnected) return;
+  // A reply can still show the original pixels after its file has been moved or deleted.
+  if (!info) return popMenu(anchor, imageItems);
   const reveal = [info.reveal_label, () => fileAction(sid, path, "reveal")];
   const copyPath = ["Copy path", () => copy(info.path, "file path copied")];
-  popMenu(anchor, info.locationOnly ? [info.name, reveal, copyPath] : [
+  const preview = [isImagePath(info.name) ? "Preview image" : "Preview in sidebar", () => previewFile(sid, path)];
+  popMenu(anchor, info.locationOnly ? [info.name, ...imageItems, reveal, copyPath] : [
     info.name,
-    [isImagePath(info.name) || anchor.matches("img.md-img") ? "Preview image" : "Preview in sidebar", () => {
-      if (anchor.matches("img.md-img")) viewPicture({ target: anchor });
-      else previewFile(sid, path);
-    }],
+    ...(anchor === picture ? imageItems : [preview, ...imageItems]),
     ...(info.can_browse ? [["Open in browser", () => fileAction(sid, path, "browser")]] : []),
     ...(info.can_edit ? [["Open in editor", () => fileAction(sid, path, "editor")]] : []),
     ...(info.can_open ? [["Open with default app", () => fileAction(sid, path, "open")]] : []),
@@ -1658,9 +1670,10 @@ function fileClick(event) {
   if (!target) return;
   event.preventDefault();
   if (!view.session) { toast("Open a session to use this file."); return; }
-  const sid = view.session, path = target.dataset.file || target.dataset.path;
-  if (event.type === "contextmenu" || target.classList.contains("file-more")) void fileMenu(target, sid, path);
-  else if (target.matches("img.md-img")) viewPicture({ target });
+  const sid = view.session, path = target.dataset.file || fileHref(target.dataset.path);
+  if (event.type === "contextmenu" || target.classList.contains("file-more")) {
+    void fileMenu(target, sid, path, [], event.target.closest(PICTURES));
+  } else if (target.matches("img.md-img")) viewPicture({ target });
   else previewFile(sid, path);
 }
 
@@ -1677,6 +1690,17 @@ function viewPicture(event) {
   showPictures(shown.map((img) => ({ url: img.currentSrc || img.src, title: img.alt, path: img.dataset.path })),
                shown.indexOf(source));
 }
+
+const copyImageItem = (img, shortcut) => ["Copy image", () => copyPicture(img), "", shortcut];
+
+// Attachments and web-linked images have no file menu. Browsers already provide their own image menu.
+if (desktop) document.addEventListener("contextmenu", (event) => {
+  if (event.defaultPrevented) return;
+  const img = event.target.closest(PICTURES);
+  if (!img?.naturalWidth) return;
+  event.preventDefault();
+  popMenu(img, [copyImageItem(img)], "picture-menu", event);
+});
 
 async function copyPicture(img) {
   try {
@@ -1844,9 +1868,9 @@ function showPictures(pictures, at) {
     if (desktop) stage.addEventListener("contextmenu", async (event) => {
       if (!loaded || event.target !== img) return;
       event.preventDefault();
-      const picture = img, current = pictures[at], { path } = current;
+      const picture = img, current = pictures[at], path = current.path && fileHref(current.path);
       const rows = [
-        ["Copy image", () => copyPicture(picture), "", `${MOD}C`],
+        copyImageItem(picture, `${MOD}C`),
         ["Save image as…", () => savePicture(current), "", `${MOD}S`],
       ];
       if (sid && path) {
@@ -2352,7 +2376,7 @@ function showEvent(ev) {
       add(el("div", "receipt", "Stopped"));
       break;
     case "stopping":
-      setStopping(true);
+      setStopping(true, ev.sending_now);
       break;
     case "retry":
       rollbackCall();
@@ -2402,11 +2426,16 @@ function showEvent(ev) {
           mark.append(icon("alert"));
           receipt.append(mark, withLinks(el("span", ev.summary ? "said" : "said builtin"), text));
         } else withLinks(receipt, text);
-        if (ev.status === "error" && Number.isSafeInteger(ev.turn)) {
-          const again = el("button", "again", "Try again");
+        const compact = ev.status === "context_full" && ev.retry_compaction === true;
+        if ((ev.status === "error" || compact) && Number.isSafeInteger(ev.turn)) {
+          const again = el("button", "again", compact ? "Retry compaction and continue" : "Try again");
           again.type = "button";
           again.title = "Continue from the last saved step";
           again.addEventListener("click", () => tryAgain(ev.turn, again));
+          if (compact) {
+            receipt.classList.add("compact-retry");
+            receipt.append(el("span", "hint", "Your messages are saved. Retrying may incur charges."));
+          }
           receipt.append(again);
         }
       }
@@ -2759,13 +2788,17 @@ const savePreviewScroll = () => {
 function refreshFile(tab) {
   if (tab.sid !== view.session) return;
   if (activeFile === tab) savePreviewScroll();
+  resetPreview(tab);
+  previewFile(tab.sid, tab.path);
+}
+function resetPreview(tab) {
   tab.panel?.remove();
   tab.panel = null;
   delete tab.data;
   delete tab.error;
+  delete tab.searchFolder;
   tab.requested = false;
   tab.loading = true;
-  previewFile(tab.sid, tab.path);
 }
 function previewIcon(name, label, action) {
   const button = el("button", "icon");
@@ -2779,7 +2812,9 @@ function previewIcon(name, label, action) {
 function previewFile(sid, path) {
   if (sid !== view.session) return;
   if (isImagePath(path)) {
-    void showPicture(authURL(`/api/sessions/${sid}/file?path=${encodeURIComponent(path)}`), baseName(path), path);
+    const displayPath = fileDisplayPath(path);
+    const url = authURL(`/api/sessions/${sid}/file?path=${encodeURIComponent(displayPath)}`);
+    void showPicture(url, baseName(displayPath), displayPath);
     return;
   }
   drawerRequest++;
@@ -2787,7 +2822,11 @@ function previewFile(sid, path) {
   if (!tab) {
     tab = { sid, path, loading: true, source: false, scroll: 0, id: ++fileTabSequence };
     fileTabs.push(tab);
-    if (fileTabs.length > 12) fileTabs.shift().panel?.remove();
+    if (fileTabs.length > 12) {
+      const oldest = fileTabs.shift();
+      releaseOffice(oldest);
+      oldest.panel?.remove();
+    }
   }
   if (activeFile === tab && view.drawer === "files" && tab.panel?.isConnected && !tab.loading) return;
   if (view.drawer === "files") savePreviewScroll();
@@ -2795,9 +2834,14 @@ function previewFile(sid, path) {
   drawFilePreview();
   if (tab.data || tab.error || tab.requested) return;
   tab.requested = true;
-  api(`/api/sessions/${sid}/file-preview?path=${encodeURIComponent(path)}`).then((data) => {
+  const sheet = tab.office?.sheet === undefined ? "" : `&sheet=${tab.office.sheet}`;    // a refresh keeps the worksheet
+  api(`/api/sessions/${sid}/file-preview?path=${encodeURIComponent(path)}${sheet}`).then((data) => {
     tab.data = tab.info = data;
-  }).catch((err) => { tab.error = err.message; tab.info = err.file; }).finally(() => {
+  }).catch((err) => {
+    tab.error = err.message;
+    tab.info = err.file;
+    tab.searchFolder = err.search_folder;
+  }).finally(() => {
     tab.loading = false;
     if (view.session === sid && view.drawer === "files" && activeFile === tab) drawFilePreview();
   });
@@ -2809,7 +2853,7 @@ function resolveMarkdownLinks(body, path) {
   const relative = (href) => !/^(?:[a-z][a-z0-9+.-]*:|[/\\~])/i.test(href);
   for (const button of body.querySelectorAll(".file-link [data-file]")) {
     const href = button.dataset.file;
-    if (relative(href)) button.dataset.file = joinPath(folder.replaceAll("%", "%25"), href);
+    if (relative(href)) button.dataset.file = joinPath(fileHref(folder), href);
   }
   // The image endpoint takes a filesystem path directly, including any literal % in the folder name.
   for (const img of body.querySelectorAll("img.md-img[data-path]")) {
@@ -2822,12 +2866,40 @@ function resolveMarkdownLinks(body, path) {
   }
 }
 
+// An Office view watches its size and the language. Those outlive its nodes unless they are stopped with the panel.
+function releaseOffice(tab) {
+  for (const stop of tab.officeDispose || []) stop();
+  tab.officeDispose = [];
+}
+// Office packages are data only: freehandOffice builds every node itself and never reads a document's markup.
+function officePreview(tab, panel) {
+  const { sid, path } = tab;
+  const file = `path=${encodeURIComponent(path)}`;
+  releaseOffice(tab);
+  panel.classList.add("preview-office");
+  freehandOffice.draw(panel, tab.data.document, {
+    dispose: tab.officeDispose,
+    url: (part) => authURL(`/api/sessions/${sid}/office-media?${file}&part=${encodeURIComponent(part)}`),
+    sheet: (index) => {                       // a workbook arrives one worksheet at a time
+      tab.office.sheet = index;                // the last choice wins: an answer for any other sheet is dropped
+      if (index === tab.data.document.active) return;
+      api(`/api/sessions/${sid}/file-preview?${file}&sheet=${index}`).then((data) => {
+        if (!fileTabs.includes(tab) || tab.office.sheet !== index) return;
+        tab.data = tab.info = data;
+        tab.panel?.remove();
+        tab.panel = null;
+        if (view.session === sid && view.drawer === "files" && activeFile === tab) drawFilePreview();
+      }).catch((err) => toast(err.message));
+    },
+  }, tab.office ||= {});
+}
 function drawFilePreview() {
   const tab = activeFile;
   if (!tab || tab.sid !== view.session) return;
   // A document-looking symlink can resolve to an image; the server's classification takes precedence.
   if (tab.data?.kind === "image") {
     fileTabs.splice(fileTabs.indexOf(tab), 1);
+    releaseOffice(tab);
     tab.panel?.remove();
     activeFile = fileTabs.filter((t) => t.sid === tab.sid).at(-1) || null;
     if (activeFile) drawFilePreview(); else closeDrawer();
@@ -2848,9 +2920,10 @@ function drawFilePreview() {
     const item = el("span", "file-tab" + (t === tab ? " current" : ""));
     const select = el("button", "tab-name");
     select.innerHTML = fileIcon(t.path);
-    select.append(el("span", "file-name", baseName(t.path)));
+    const label = fileDisplayPath(t.path);
+    select.append(el("span", "file-name", baseName(label)));
     select.type = "button";
-    select.title = t.path;
+    select.title = label;
     select.setAttribute("role", "tab");
     select.id = `file-tab-${t.id}`;
     select.setAttribute("aria-controls", `file-preview-panel-${t.id}`);
@@ -2870,10 +2943,11 @@ function drawFilePreview() {
     });
     const close = el("button", "icon", "×");
     close.type = "button";
-    close.setAttribute("aria-label", `Close ${baseName(t.path)}`);
+    close.setAttribute("aria-label", `Close ${baseName(label)}`);
     close.addEventListener("click", () => {
       savePreviewScroll();
       fileTabs.splice(fileTabs.indexOf(t), 1);
+      releaseOffice(t);
       t.panel?.remove();
       if (t === activeFile) activeFile = available[i + 1] || available[i - 1] || null;
       if (activeFile) {
@@ -2887,12 +2961,12 @@ function drawFilePreview() {
   const toolbar = el("div", "preview-toolbar");
   const files = previewIcon("folder", "Browse files", () => window.freehandWorkbench?.open("files"));
   const breadcrumb = el("div", "preview-breadcrumb");
-  const fullPath = tab.info?.path || tab.path;
+  const displayPath = fileDisplayPath(tab.path), fullPath = tab.info?.path || displayPath;
   breadcrumb.title = fullPath;
   const parent = baseName(fullPath.replaceAll("\\", "/").split("/").slice(0, -1).join("/"));
   if (parent && parent !== "/") breadcrumb.append(el("span", "preview-parent file-name", parent),
     el("span", "preview-separator", "›"));
-  const filename = el("span", "preview-filename file-name", baseName(tab.path));
+  const filename = el("span", "preview-filename file-name", baseName(displayPath));
   breadcrumb.append(filename);
   breadcrumb.addEventListener("contextmenu", (event) => {
     event.preventDefault(); void fileMenu(breadcrumb, tab.sid, tab.path);
@@ -2917,13 +2991,14 @@ function drawFilePreview() {
   toolbar.append(files, breadcrumb, tools);
   if (!tab.panel || tab.panelLoading !== tab.loading) {
     tab.panelLoading = tab.loading;
+    releaseOffice(tab);
     tab.panel?.remove();
     const panel = tab.panel = el("div", "file-preview");
     panel.id = `file-preview-panel-${tab.id}`;
     panel.setAttribute("aria-labelledby", `file-tab-${tab.id}`);
     panel.setAttribute("role", "tabpanel");
     panel.tabIndex = 0;
-    panel.setAttribute("aria-label", baseName(tab.path));
+    panel.setAttribute("aria-label", baseName(displayPath));
     panel.setAttribute("aria-busy", String(tab.loading));
     if (tab.loading) panel.append(el("p", "lede", "Loading file…"));
     else if (tab.error) {
@@ -2932,6 +3007,30 @@ function drawFilePreview() {
       type.innerHTML = fileIcon(tab.path);
       empty.append(type, el("h3", "", "Preview unavailable"), el("p", "preview-error", tab.error));
       const actions = el("div", "preview-fallback-actions");
+      if (tab.searchFolder) {
+        const folder = tab.searchFolder;
+        empty.append(el("p", "preview-error raw", folder), el("p", "preview-error",
+          "Allow previews, downloads, images and file actions in this folder for all chats in this project. "
+          + "You can revoke access under File access."));
+        const allow = el("button", "btn allow-preview-folder", "Allow this folder for this project");
+        allow.type = "button";
+        allow.addEventListener("click", guard(async () => {
+          const current = () => activeFile === tab && tab.sid === view.session && view.drawer === "files"
+            && tab.searchFolder === folder && allow.isConnected;
+          if (!current() || allow.disabled) return;
+          allow.disabled = true;
+          try {
+            await api("/api/additional-directories", { session: tab.sid, path: folder, access: true });
+            // Retry the visible file without bringing a background tab to the front.
+            for (const other of fileTabs) {
+              if (other.sid !== tab.sid || other.searchFolder !== folder) continue;
+              if (other === activeFile && view.drawer === "files" && view.session === tab.sid) refreshFile(other);
+              else resetPreview(other);
+            }
+          } finally { allow.disabled = false; }
+        }));
+        actions.append(allow);
+      }
       if (tab.info?.can_open || tab.info?.can_browse) {
         const open = el("button", "btn", tab.info.can_browse ? "Open in browser" : "Open with default app");
         open.type = "button";
@@ -2954,6 +3053,8 @@ function drawFilePreview() {
       frame.src = tab.data.preview_url;
       panel.classList.add("html-document");
       panel.append(frame);
+    } else if (tab.data.kind === "office") {
+      officePreview(tab, panel);
     } else if (tab.data.kind === "pdf") {
       const frame = el("iframe", "preview-pdf");
       frame.title = tab.data.name;
@@ -3263,10 +3364,12 @@ function drawStopping() {
   tick();
   drawSendButton();
   hint();
+  for (const now of document.querySelectorAll("#outbox .send-now")) now.disabled = Boolean(view.state?.stopping);
 }
-function setStopping(on) {
+function setStopping(on, sendingNow = false) {
   if (!view.state) return;
-  view.state = { ...view.state, stopping: Boolean(on && view.state.busy) };
+  const stopping = Boolean(on && view.state.busy);
+  view.state = { ...view.state, stopping, sending_now: Boolean(stopping && sendingNow) };
   drawStopping();
 }
 function questionPage(q, index, draft) {
@@ -4592,7 +4695,7 @@ function pickProject(anchor) {
   const searchable = projects.length > 6;             // a handful is read at a glance; a search would only crowd it
   if (searchable) pop.append(search);
   pop.append(list, add);
-  if (view.cwd) pop.append(folders);
+  if (view.cwd || view.session) pop.append(folders);
   draw();
   document.body.append(pop);
   const box = anchor.getBoundingClientRect();
@@ -4697,7 +4800,7 @@ function saveDrafts({ accepted } = {}) {
     const edited = pending && draftsTouched.has(pending.key);
     const stored = JSON.parse(localStorage.getItem("freehand.drafts") || "{}");
     for (const key of draftsTouched) {
-      delete stored[key];  // Reinsert edits at the end: the cap below evicts in key order.
+      delete stored[key];  // Keep the edit order across saves.
       if (key in drafts) stored[key] = drafts[key];
     }
     draftsTouched.clear();
@@ -4707,8 +4810,7 @@ function saveDrafts({ accepted } = {}) {
       pending.savedText = [pending.text, drafts[pending.key]].filter(Boolean).join("\n\n");
       stored[pending.key] = pending.savedText;
     }
-    const keys = Object.keys(stored);
-    for (const key of keys.slice(0, Math.max(0, keys.length - 40))) delete stored[key];   // bounded
+    // The local service limits total bytes and reports save failures. Never evict another chat's unsent text.
     localStorage.setItem("freehand.drafts", JSON.stringify(stored));
     const withPending = (all, items) => items?.length
       ? { ...all, [pending.key]: [...items, ...(all[pending.key] || [])] } : all;
@@ -5620,6 +5722,9 @@ function syncOutbox(expanded = queueMore.getAttribute("aria-expanded") === "true
   rows.forEach((node, i) => {
     if (box.children[i] !== node) box.insertBefore(node, box.children[i] || null);
     node.hidden = i > 0 && !expanded;
+    // It sends every steer, so the first row has the one button.
+    const now = node.querySelector(".send-now");
+    if (now) now.hidden = i > 0;
   });
   if (view.menuFrom?.matches(".queue-effort") && !view.menuFrom.isConnected) leaveMenu();
   box.hidden = !rows.length;
@@ -5631,9 +5736,11 @@ function syncOutbox(expanded = queueMore.getAttribute("aria-expanded") === "true
 
 function updateQueueCount() {
   if (!queueMore.isConnected) return;
-  const label = queueMore.getAttribute("aria-expanded") === "true"
-    ? freehandI18n.tr("Show less") : freehandI18n.tr("$1 more", view.waiting.length - 1);
+  const open = queueMore.getAttribute("aria-expanded") === "true";
+  const label = open ? freehandI18n.tr("Show less") : freehandI18n.tr("$1 more", view.waiting.length - 1);
   if (queueCount.textContent !== label) queueCount.textContent = label;
+  queueCount.classList.toggle("sr", open);            // open, the arrow alone says it
+  queueMore.title = open ? label : "";
 }
 
 function removeWaiting(ev) {
@@ -5662,7 +5769,8 @@ function waitingNode(entry) {
   if (entry.id) node.dataset.id = entry.id;
   const details = el("details"), summary = el("summary");
   const how = entry.mode === "queue" ? "Queued for after this turn" : "Waiting to be sent";
-  const lead = el("span", "queue-lead", "Up next");
+  const lead = el("span", "queue-lead");
+  lead.append(el("span", "", "Up next"));
   lead.prepend(icon("clock"));
   lead.title = how;
   const message = splitMessageFiles(entry.text);
@@ -5747,6 +5855,13 @@ function waitingNode(entry) {
     } finally { back.disabled = false; }
   }));
   node.append(lead, details, el("span", "queue-settings"), back);
+  if (entry.mode === "steer") {
+    const now = el("button", "send-now", "Send now");
+    now.type = "button";
+    now.title = "Stop the current step and send the waiting messages now";
+    now.addEventListener("click", () => stop(true));
+    back.before(now);
+  }
   return node;
 }
 
@@ -6161,6 +6276,8 @@ const COMMANDS = [
   ["/skills", "the skills a session here is told about", () => openSettings("skills")],
   ["/add-dir", "add a folder to @ file completion", (arg) => additionalDirectories("add", arg)],
   ["/remove-dir", "remove an additional folder from @ file completion", (arg) => additionalDirectories("remove", arg)],
+  ["/allow-dir", "allow file access for a folder", (arg) => additionalDirectories("allow", arg)],
+  ["/revoke-dir", "revoke file access for a folder", (arg) => additionalDirectories("revoke", arg)],
   ["/login", "sign in, or add an API key", () => openSettings("account")],
   ["/settings", "theme, notifications and the rest", () => openSettings("defaults")],
   ["/help", "keys and commands", () => help()],
@@ -7152,19 +7269,16 @@ async function rewindPreview(id, n) {
       const current = await api(`${base}/changes`);
       if (!current.off && current.label === history[start].text.slice(0, 200) && !current.files.length) return current;
     }
-    throw Object.assign(new Error("This running service cannot preview this message. "
-      + "You can still choose whether to revert files; they will be checked when you confirm."),
-      { code: "preview_unsupported" });
+    return { files: [], legacy: true };
   }
   const owned = new Set(later.filter(event => event.type === "changes")
     .flatMap(event => (event.files || []).map(file => file.path)));
   const data = await api(`${base}/changes?commit=${encodeURIComponent(checkpoint.commit)}`);
   if (!Array.isArray(data.files)) throw new Error("The service returned an invalid file preview.");
-  return { ...data, files: data.files.filter(file => owned.has(file.path)), legacy: true,
-    partial: later.some(event => event.type === "changes" && event.files?.length >= 200) };
+  return { files: data.files.filter(file => owned.has(file.path)), legacy: true };
 }
 
-function confirmRewind(id, n) {
+function confirmRewind(id, n, refresh = false) {
   return openDialog((box, done) => {
     const form = el("form"), header = el("div", "rewind-header");
     const title = el("h2", "", "Confirm undo");
@@ -7180,7 +7294,7 @@ function confirmRewind(id, n) {
     const label = el("label", "rewind-option"), files = el("input");
     files.type = "checkbox";
     files.name = "revert-files";
-    let desiredFiles = false, requested = false, loading = false, conflicts = 0;
+    let desiredFiles = false, requested = false, loading = false, conflicts = 0, revision;
     label.append(files, el("span", "", "Revert file changes"));
     const listing = el("div", "rewind-files");
     const status = el("p", "rewind-status");
@@ -7201,8 +7315,9 @@ function confirmRewind(id, n) {
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       const revert = files.checked && !files.disabled;
-      if (confirm.disabled || !active()) return;
-      done({ what: revert ? "both" : "conversation", force: revert && conflicts > 0 });
+      if (confirm.disabled || (revert && !revision) || !active()) return;
+      done({ what: revert ? "both" : "conversation", force: revert && conflicts > 0,
+        revision: revert ? revision : undefined });
     });
     box.onkeydown = (event) => {
       if (event.key === "Enter" && event.target === box && !composing(event)) {
@@ -7221,7 +7336,7 @@ function confirmRewind(id, n) {
       listing.classList.toggle("not-restoring", !files.checked);
       if (desiredFiles && !requested) void load();
       if (loading) status.hidden = !desiredFiles;
-      confirm.disabled = loading && desiredFiles;
+      confirm.disabled = desiredFiles && !revision;
       relabel();
     });
     const load = async () => {
@@ -7229,12 +7344,13 @@ function confirmRewind(id, n) {
       status.hidden = false;
       requested = true;
       loading = true;
+      revision = undefined;
+      listing.replaceChildren();
       confirm.disabled = desiredFiles;
       try {
         const data = await rewindPreview(id, n);
         if (!Array.isArray(data.files)) throw new Error("The service returned an invalid file preview.");
         if (!active()) return;
-        listing.replaceChildren();
         for (const file of data.files) {
           const row = el("div", "rewind-file");
           const mark = el("span", "rewind-file-icon");
@@ -7255,6 +7371,13 @@ function confirmRewind(id, n) {
           else if (file.kept) row.append(el("span", "rewind-kept", "Keeps your changes"));
           listing.append(row);
         }
+        // An older service can show a list, but cannot check it again under the restore lock.
+        const hasRevision = typeof data.revision === "string" && data.revision.length > 0;
+        if (data.legacy || (data.files.length && !hasRevision)) {
+          throw Object.assign(new Error("Restart the local service to revert files, "
+            + "or uncheck the box to undo only the conversation."), { code: "preview_unsupported" });
+        }
+        revision = data.revision;
         const unavailable = Boolean(data.off) || !data.files.length;
         if (unavailable && document.activeElement === files) box.focus();
         files.disabled = unavailable;
@@ -7265,20 +7388,22 @@ function confirmRewind(id, n) {
         status.textContent = data.off || (conflicts
           ? `${plural(conflicts, "file")} also changed after the agent edited ${conflicts > 1 ? "them" : "it"}, in the `
             + "same places. Reverting replaces those changes; you can put them back afterwards."
-          : data.partial
-          ? "Some file changes may not be listed. Files are checked again when you confirm."
-          : data.files.length ? (data.legacy ? "Files are checked again when you confirm." : "")
-            : "No file changes to revert.");
+          : data.files.length ? "" : "No file changes to revert.");
         status.hidden = !status.textContent;
       } catch (error) {
         if (!active()) return;
-        // A missing preview is not a failed safety check and must not silently change the person's choice.
+        // Leave the choice checked so a failed preview never silently becomes a conversation-only rewind.
         files.disabled = false;
         files.checked = desiredFiles;
         status.hidden = false;
+        revision = undefined;
         recordDiag("rewind-preview", error.message);
-        status.replaceChildren(el("span", "", "File preview unavailable. Your selection has not changed."),
-          el("span", "rewind-error-detail", error.message));
+        status.replaceChildren();
+        if (error.code !== "preview_unsupported") {
+          status.append(el("span", "",
+            "File preview unavailable. Retry or uncheck the box to undo only the conversation."));
+        }
+        status.append(el("span", "rewind-error-detail", error.message));
         const retry = el("button", "btn", "Try again");
         retry.type = "button";
         retry.addEventListener("click", load);
@@ -7291,8 +7416,9 @@ function confirmRewind(id, n) {
         }
       }
       loading = false;
-      if (active()) confirm.disabled = false;
+      if (active()) confirm.disabled = files.checked && !revision;
     };
+    if (refresh) queueMicrotask(() => { if (active()) files.click(); });
   }, "rewind-dialog");
 }
 
@@ -7318,9 +7444,20 @@ const rewind = guard(async (n, text) => {
     return;
   }
   notice("");
-  const choice = await confirmRewind(id, n);
-  if (!choice || !current()) return;
-  const done = await api(`/api/sessions/${id}/rewind`, { n, what: choice.what, force: choice.force });
+  let done, refresh = false;
+  while (current()) {
+    const choice = await confirmRewind(id, n, refresh);
+    if (!choice || !current()) return;
+    try {
+      done = await api(`/api/sessions/${id}/rewind`, { n, ...choice });
+      break;
+    } catch (error) {
+      if (error.code !== "stale_preview") throw error;
+      if (!current() || dialog.open) return;
+      toast(error.message);
+      refresh = true;
+    }
+  }
   if (!current()) return;
   if (done.conversation) drawHistory(done.history);
   setState(done.state);
@@ -7332,6 +7469,7 @@ const rewind = guard(async (n, text) => {
   toast(overwritten.length ? `rewound; your changes to ${plural(overwritten.length, "file")} were replaced`
     : done.conversation ? "rewound" : `${plural(done.files, "file")} restored`,
   overwritten.length ? ["Put them back", putBack(id)] : null);
+  if (done.warning) notice(done.warning);
   if (done.files) refreshChanged();
   loadOverview().catch(() => {});
 }, true);
@@ -7349,7 +7487,7 @@ function putBack(id, recovery) {
 
 const tryAgain = guard(async (turn, button) => {
   if (atWork(view.state)) { toast("this waits until the model is done"); return; }
-  const load = sessionLoad;
+  const load = sessionLoad, label = button.textContent;
   button.disabled = true;
   button.textContent = "Retrying…";
   try {
@@ -7357,7 +7495,7 @@ const tryAgain = guard(async (turn, button) => {
     if (load === sessionLoad) input.focus();
   } catch (error) {
     button.disabled = false;
-    button.textContent = "Try again";
+    button.textContent = label;
     throw error;
   }
 }, true);
@@ -7668,9 +7806,10 @@ async function openSettings(tab = null, adding = null) {
           title: "Next question", question: "Enable next-question suggestions for all conversations?",
           enable: "Enable suggestions",
           detail: "Suggest a follow-up after each reply. Nothing is sent automatically.",
-          warning: "This may increase your costs. Each suggestion sends recent messages to that conversation's model "
-            + "in a separate request, not included in its cost counter. Cancelling cannot undo tokens already billed. "
-            + "Suggestions never send themselves.",
+          warning: "Each suggestion sends the conversation to its model once more, in a separate request not "
+            + "included in its cost counter. Freehand sends it only when the prompt cache should cover most of it, "
+            + "and stops in a conversation where that fails. It can still add some cost. Suggestions never send "
+            + "themselves.",
           restart: "Restart the local service to use next-question suggestions. Reloading the window only refreshes "
             + "the interface.",
         });
@@ -8029,7 +8168,29 @@ input.addEventListener("paste", (event) => {
   }
 });
 input.addEventListener("blur", () => setTimeout(hidePopup, 150));
-$("attach").addEventListener("click", () => $("file").click());
+// What can go with a message, files first, and what can be asked beside it. Typing / still offers every command.
+$("attach").addEventListener("click", () => {
+  const row = (label, glyph, action, hint = "") => {
+    const line = el("span", "overview-row");
+    line.append(icon(glyph), el("span", "menu-label", label));
+    if (hint) line.append(el("span", "overview-hint", hint));
+    return [line, action];
+  };
+  const pop = popMenu($("attach"), [
+    row("Attach images or files", "clip", () => $("file").click()),
+    row("Additional folders…", "folder", () => additionalDirectories("manage")),
+    ...(view.session ? ["-", row("Ask a side question", "bubble", () => openSide(), "/btw")] : []),
+    "-",
+    row("Skills", "book", () => openSettings("skills")),
+    row("MCP servers", "plug", () => openSettings("mcp")),
+  ], "add-menu");
+  if (!pop) return;
+  // over the field, from its left edge: it covers neither what was typed nor the sidebar
+  const box = $("composer").getBoundingClientRect();
+  pop.style.left = `${Math.max(8, Math.min(box.left, innerWidth - pop.offsetWidth - 8))}px`;
+  pop.style.top = `${Math.max(8, box.top - pop.offsetHeight - 6)}px`;
+  pop.style.transformOrigin = "bottom left";
+});
 $("file").addEventListener("change", (event) => { attach([...event.target.files]); event.target.value = ""; });
 // Files dropped anywhere on the window attach to the message (the input lights up while they are over it).
 const carriesFiles = (event) => [...(event.dataTransfer?.types || [])].includes("Files");
@@ -8054,14 +8215,15 @@ document.addEventListener("drop", (event) => {
   attach([...event.dataTransfer.files], event.shiftKey);    // with Shift, in the desktop app: their paths
   input.focus();
 });
-const stop = () => {
-  if (!view.state || !view.state.busy || view.state.stopping) return;
+const stop = (sendNow = false) => {
+  // Esc still takes back a "Send now" that has not stopped the turn yet.
+  if (!view.state?.busy || (view.state.stopping && (sendNow || !view.state.sending_now))) return;
   const load = sessionLoad;
-  setStopping(true);
-  api(at("interrupt"), {}).catch((err) => {
+  setStopping(true, sendNow);
+  api(at(sendNow ? "send-now" : "interrupt"), {}).catch((err) => {
     if (load !== sessionLoad) return;
     setStopping(false);
-    notice(err.message);
+    if (sendNow) toast(err.message); else notice(err.message);
   });
 };
 $("send").addEventListener("click", (event) => {
@@ -8260,6 +8422,7 @@ $("more").addEventListener("click", () => {
     ["Copy the last reply", () => copyLast()],
     "-",
     ["Copy working directory", () => copy(view.state.cwd, "working directory copied")],
+    ["File access…", () => additionalDirectories("manage")],
     "-",
   ]));
 });
@@ -8364,30 +8527,96 @@ const addProject = guard(async (folder) => {
   if (!picked) return;
   await openFolder((await api("/api/projects", { path: picked })).path);
 });
-const additionalDirectories = guard(async (action, raw = "") => {
-  const project = view.session ? view.state?.project : view.cwd;
-  if (!project) return toast("Open a project to manage additional folders.");
-  const location = view.session ? { session: view.session } : { cwd: project };
-  const query = new URLSearchParams(location);
-  const cwd = view.state?.cwd || view.cwd;
-  let path = raw, remove = action === "remove";
-  if (!path && action !== "add") {
-    const { directories } = await api(`/api/additional-directories?${query}`);
-    const options = directories.map((p) => ({ label: p, detail: "Remove folder", value: p }));
-    if (action === "manage") options.unshift({ label: "Add a folder…", value: "" });
-    if (!options.length) return toast("No additional folders.");
-    path = await choose("Additional folders", "Choose a folder to remove it from @ completion.", options);
-    if (path === null) return;
-    remove = Boolean(path);
+const refreshFileAccess = (folder = "") => {
+  // Authority changed: use the normal reload path so loading and drawing stay consistent.
+  for (const tab of fileTabs) {
+    if (tab.sid === view.session && (tab.error || !folder || tab.path === folder
+        || tab.path.startsWith(`${folder}/`))) refreshFile(tab);
   }
+};
+const additionalDirectories = guard(async (action, raw = "") => {
+  const location = view.session ? { session: view.session } : { cwd: view.cwd };
+  const query = new URLSearchParams(location);
+  const noProject = view.session && view.state?.project === null;
+  if (noProject && (action === "add" || action === "remove")) {
+    return toast("Open a project to manage additional folders.");
+  }
+  if (action === "remove" && !raw) {
+    const { folders = [] } = await api(`/api/additional-directories?${query}&details=1`);
+    if (!folders.length) return toast("No additional folders.");
+    const folder = await choose("Remove folder", "This also revokes its file access immediately.",
+      folders.map((entry) => ({ label: entry.path, detail: "Remove folder", value: entry.path })));
+    if (folder === null) return;
+    await api("/api/additional-directories", { ...location, path: folder, remove: true });
+    refreshFileAccess(folder);
+    return toast("Additional folder removed and file access revoked");
+  }
+  async function changeAccess(path, grant) {
+    const scope = noProject ? "this conversation" : "this project's conversations";
+    const ok = await confirmDialog(grant ? "Allow file access" : "Revoke file access",
+      `${grant ? "Allow" : "Stop"} previews, downloads, images and file actions for this folder in ${scope}?`,
+      grant ? "Allow access" : "Revoke access", { extra: el("p", "raw", path) });
+    if (!ok) return;
+    await api("/api/additional-directories", { ...location, path, remove: false, access: grant });
+    refreshFileAccess(path);
+    if (!grant) return toast("File access revoked");
+    toast(noProject ? "File access allowed for this conversation" : "File access allowed across this project");
+  }
+  if (action === "allow" || action === "revoke") {
+    if (raw.trim()) return changeAccess(raw.trim(), action === "allow");
+    action = "manage";
+  }
+  if (action === "manage" || action === "access") {
+    const { folders = [] } = await api(`/api/additional-directories?${query}&details=1`);
+    if (noProject) {
+      const options = folders.map((folder) => ({ label: folder.path, detail: "Allowed · click to revoke",
+        value: folder.path }));
+      options.unshift({ label: "Allow a folder for this conversation…", value: "" });
+      const picked = await choose("File access", "No project grants apply only to this conversation.", options);
+      if (picked === null) return;
+      if (picked) {
+        await api("/api/additional-directories", { ...location, path: picked, remove: false, access: false });
+        refreshFileAccess(picked);
+        return toast("File access revoked");
+      }
+    } else {
+      const options = folders.map((folder) => ({ label: folder.path,
+        detail: folder.file_access ? "File access allowed · click to revoke" : "@ completion only · click to allow",
+        value: folder.path }));
+      options.unshift({ label: "Add a folder for @ completion…", value: "" });
+      if (folders.length) options.unshift({ label: "Remove a folder…", value: "remove" });
+      const picked = await choose("Additional folders", "File access is separate and applies across this project.",
+                                  options);
+      if (picked === "remove") return additionalDirectories("remove");
+      if (picked === null) return;
+      if (picked) {
+        const enabled = folders.find((folder) => folder.path === picked)?.file_access;
+        return changeAccess(picked, !enabled);
+      }
+    }
+    const adding = !noProject;
+    const folder = desktop ? await desktop.pickFolder()
+      : await askText(adding ? "Add a folder" : "Allow file access",
+        adding ? "Include files from this folder in @ completion. File access stays off until you allow it."
+          : "Choose a folder for this conversation only.", view.state?.cwd || view.cwd || "",
+        { action: adding ? "Add" : "Allow access" });
+    if (!folder) return;
+    await api("/api/additional-directories", { ...location, path: folder, remove: false,
+      ...(adding ? {} : { access: true }) });
+    return toast(adding ? "Additional folder added; file access is off" : "File access allowed for this conversation");
+  }
+  let path = raw, remove = action === "remove";
   if (!path) {
     path = desktop ? await desktop.pickFolder()
-      : await askText("Add a folder", "Include files from this folder in @ completion.", cwd, { action: "Add" });
+      : await askText("Add a folder", "Include files from this folder in @ completion.", view.state?.cwd || view.cwd,
+                      { action: "Add" });
     if (!path) return;
   }
   await api("/api/additional-directories", { ...location, path, remove });
-  toast(remove ? "Additional folder removed" : "Additional folder added");
+  if (remove) refreshFileAccess(path);
+  toast(remove ? "Additional folder removed and file access revoked" : "Additional folder added");
 });
+
 const removeProject = guard(async (p) => {
   await api("/api/projects", { path: p.path, remove: true });
   const next = sessionGroups(view.overview).find((other) => other.path !== p.path && !other.missing);

@@ -67,6 +67,7 @@ without a desktop the address is copied instead. With `/mouse` off, clicks belon
 | Key | What it does |
 |---|---|
 | Enter | send; while the model works, the message is delivered at its next step |
+| Ctrl-X Ctrl-S | while the model works, stop the turn and send waiting messages and the current draft now |
 | ↑, ↓ | go through what you sent; past the newest, back to what you were typing |
 | ↑ on an empty input, while the model works | take back the last queued message before the model reads it; an answer goes back to its question |
 | F2 | leave a question for your draft, and come back to it. A question opens by itself, your draft kept: Enter or its number takes a choice, ↑/↓ move, the last row is the one to type on, ←/→ or Tab change question, Esc declines them all. A click on a choice answers. [`keys.answer`](config.md#interface) changes the key |
@@ -97,12 +98,16 @@ sharing.
 | `/theme auto` | follow terminal appearance where supported; run again to recheck the background |
 | `/resume` keys | Ctrl-A every folder's sessions, Ctrl-R rename, Ctrl-D delete (to `~/.freehand/trash`) |
 | `/init`, `/review` | ask the model to write an AGENTS.md for this repository, or to review the uncommitted changes |
+| `/retry-compact` | after a failed summary, retry compaction and continue the saved request (may incur charges) |
 | `/context` | open the model's editable transcript in `$EDITOR` |
 | `/skills` | the skills this folder's sessions are told about |
 | `/add-dir` | add a folder to this project's `@` file completion (optional path argument) |
-| `/remove-dir` | remove an additional folder from this project's `@` file completion (optional path argument) |
+| `/remove-dir` | remove a folder from `@` completion and revoke its file access (optional path argument) |
+| `/allow-dir` | allow file access to a folder for this project, or just this conversation without a project |
+| `/revoke-dir` | revoke file access without removing the folder from `@` completion (optional path argument) |
 | `/diff` | what the files changed since your last message (`/diff all`: the whole session; `/diff PATH` for one) |
 | `/undo` | restore the files to before one of your messages, one turn at a time |
+| `/suggestions` | turn [suggestions for your next message](config.md#optional-next-message-suggestions) on or off |
 | `/btw` QUESTION | ask a separate question without steering or interrupting the current turn |
 | `/copy` | copy the model's last reply as Markdown; `/copy N` the Nth from the end, `/copy code` a code block |
 | `/fork` (or `/branch`) | go on in a copy of this session; it stays as it was (`--resume ID --fork` from the shell) |
@@ -291,7 +296,9 @@ See also the [interface controls guide](web-ui.md) for previews, code wrapping a
   dropping to insert an editable path instead. Your own commands (below) are listed after `/`. Enter while the
   model works sends the message to its next step, or, with a GPT-6 model at OpenAI, steers the response it is
   writing (below). Cmd/Ctrl-Enter queues a separate follow-up until the turn finishes; Shift-Enter adds a new line,
-  and Esc stops the model. A queued message can be taken back ("take back") until the model reads it;
+  and Esc stops the model. "Send now" beside a message waiting for the next step stops the current reply or command
+  and sends what waits for that step at once; what the command had already done is not undone.
+  A queued message can be taken back ("take back") until the model reads it;
   an answer to the model's questions goes back to its question, open again as you answered it;
   ones a stop left unsent come back into the input. ↑ and ↓ go through what you sent, as in the terminal. What you
   type stays in the input when you pick a model, switch sessions or reload, and anything that comes back to the
@@ -328,6 +335,11 @@ See also the [interface controls guide](web-ui.md) for previews, code wrapping a
 
 Keys: `⌘N` / `Ctrl+N` new session, `⌘K` search sessions, `⌘B` the sidebar, `⌘/` every key, `⌘,` settings, `F2`
 rename.
+
+If a full context stops a request because the summary failed, choose **Retry compaction and continue** (terminal:
+`/retry-compact`). This retries summarization in the same conversation without adding your message again. It can
+incur additional model usage. If the summary fails again, the original history stays intact and the turn stops.
+This option is not offered when there is no older history to summarize, such as a single oversized message.
 
 Not there: editing the transcript by hand (`/context` in the terminal opens it in your editor).
 
@@ -474,7 +486,7 @@ one manual upgrade to gain this behavior. Shared system packages, Git and local
 source installs stay manual. If an update is still available at the next start, the terminal shows:
 
 ```
-Freehand 0.2.2 is available: freehand update
+Freehand 0.2.3 is available: freehand update
 ```
 
 `"update_check": false` or `FREEHAND_NO_UPDATE_CHECK=1` disables checking, notices and automatic installation.

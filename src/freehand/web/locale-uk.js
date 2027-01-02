@@ -167,7 +167,9 @@ export default {
   "Add “$1”": "Додати «$1»",
   "Added": "Додано",
   "Additional folder added": "Додаткову папку додано",
+  "Additional folder added; file access is off": "Додано додаткову папку без доступу до файлів",
   "Additional folder removed": "Додаткову папку прибрано",
+  "Additional folder removed and file access revoked": "Додаткову папку видалено, доступ до файлів відкликано",
   "Additional folders": "Додаткові папки",
   "Additional folders…": "Додаткові папки…",
   "Address": "Адреса",
@@ -594,12 +596,14 @@ export default {
   "Feedback added to draft": "Відгук додано до чернетки",
   "Fetch": "Отримати зміни (fetch)",
   "Fewer providers": "Менше постачальників",
+  "File access allowed across this project": "Доступ до файлів дозволено для всього проєкту",
+  "File access allowed for this conversation": "Доступ до файлів дозволено для цієї розмови",
+  "File access revoked": "Доступ до файлів відкликано",
   "File path copied": "Шлях до файлу скопійовано",
   "File preview": "Перегляд файлу",
-  "File preview unavailable. Your selection has not changed.":
-    "Попередній перегляд файлу недоступний. Ваш вибір не змінено.",
+  "File preview unavailable. Retry or uncheck the box to undo only the conversation.":
+    "Попередній перегляд недоступний. Повторіть спробу або зніміть прапорець, щоб відкотити лише розмову.",
   "Files": "Файли",
-  "Files are checked again when you confirm.": "Під час підтвердження файли перевіряються повторно.",
   "Filter sessions": "Фільтрувати сеанси",
   "Filter this folder": "Фільтрувати вміст цієї папки",
   "Find in this conversation": "Знайти в цій розмові",
@@ -1120,6 +1124,8 @@ export default {
     + "then reopen its address."]:
     "Перезапустіть локальну службу, щоб змінити налаштування запитань з ініціативи моделі. Зупиніть і "
       + "знову запустіть freehand web, потім повторно відкрийте його адресу.",
+  "Restart the local service to revert files, or uncheck the box to undo only the conversation.":
+    "Перезапустіть локальну службу для відновлення файлів або зніміть прапорець, щоб відкотити лише розмову.",
   ["Restart the local service to use next-question suggestions. Reloading the window only "
       + "refreshes the interface."]:
     "Щоб використовувати підказки для наступного запитання, перезапустіть локальний сервіс. "
@@ -1171,6 +1177,9 @@ export default {
   "Reviewed ones leave this list; All still has them.":
     "Переглянуті елементи зникають із цього списку, але залишаються в розділі «Усі».",
   "Rewind": "Повернутися назад",
+  "Rewound, but no saved context was found, so the model may still remember some of what came after this message.":
+    "Повернуто назад, але збережений контекст не знайдено, тому модель може пам’ятати частину "
+      + "того, що було після цього повідомлення.",
   "Rewound": "Повернуто до попереднього стану",
   "Room between lines of lists and messages": "Міжрядковий інтервал у списках і повідомленнях",
   "Run `gcloud auth application-default login`, and install freehand-ai[vertex].":
@@ -1297,8 +1306,6 @@ export default {
   "Skipped": "Пропущено",
   "Some attachments could not be added. Remove or reattach the failed files before sending.":
     "Не вдалося додати деякі вкладення. Перед надсиланням приберіть відповідні файли або прикріпіть їх знову.",
-  "Some file changes may not be listed. Files are checked again when you confirm.":
-    "У списку можуть відображатися не всі зміни у файлах. Під час підтвердження файли буде перевірено ще раз.",
   "Some models have no known price, so the totals leave them out.":
     "Ціни на деякі моделі невідомі, тому ці моделі не враховано в підсумках.",
   "Some models have unknown pricing; totals are incomplete.": "Ціни на деякі моделі невідомі, тому підсумки неповні.",
@@ -1378,6 +1385,8 @@ export default {
   "The editor that Open in editor uses": "Редактор для команди «Відкрити в редакторі»",
   "The file checkpoint is still being saved. Only the conversation will be undone.":
     "Контрольна точка файлів іще зберігається. До попереднього стану повернеться лише розмова.",
+  "The file preview changed. Review the updated list before confirming.":
+    "Попередній перегляд файлів змінився. Перевірте оновлений список перед підтвердженням.",
   "The files could not be restored: Cannot restore $1: a folder is in the way. No files were changed.":
     "Не вдалося відновити файли: відновленню $1 заважає папка за цим шляхом. Жодного файлу не змінено.",
   "The files could not be restored: The selected files changed. Review the latest changes and try again.":
@@ -1440,12 +1449,13 @@ export default {
     "Це двійковий файл або текст у кодуванні, відмінному від UTF-8. Завантажте файл або відкрийте "
       + "його в застосунку.",
   "This is the folder Freehand was opened in: it stays": "У цій папці відкрито Freehand, тому вона залишиться",
-  ["This may increase your costs. Each suggestion sends recent messages to that conversation's model in "
-    + "a separate request, not included in its cost counter. Cancelling cannot undo tokens already billed. "
-    + "Suggestions never send themselves."]:
-    "Це може збільшити ваші витрати. Для кожної пропозиції останній фрагмент розмови надсилається її "
-      + "моделі окремим запитом, який не враховується в лічильнику витрат розмови. Скасування не скасовує "
-      + "вже нарахованої плати за токени. Пропозиції ніколи не надсилаються автоматично.",
+  ["Each suggestion sends the conversation to its model once more, in a separate request not included "
+    + "in its cost counter. Freehand sends it only when the prompt cache should cover most of it, and "
+    + "stops in a conversation where that fails. It can still add some cost. Suggestions never send themselves."]:
+    "Для кожної підказки розмова ще раз надсилається її моделі окремим запитом, який не входить до "
+      + "лічильника витрат. Freehand надсилає його, лише якщо кеш запитів має покрити більшу частину, і "
+      + "припиняє підказки в розмові, де цього не сталося. Невеликі витрати все ж можливі. Підказки ніколи "
+      + "не надсилаються самі.",
   "This model inherits connection defaults. Empty output uses the runtime default.":
     "Ця модель успадковує типові налаштування підключення. Якщо поле виводу порожнє, "
       + "використовується типове значення середовища виконання.",
@@ -1456,10 +1466,6 @@ export default {
       + "пізніше вручну зміни буде втрачено.",
   "This restores the file as it was before your last message.":
     "Файл буде відновлено до стану перед вашим останнім повідомленням.",
-  ["This running service cannot preview this message. You can still choose whether to revert "
-      + "files; they will be checked when you confirm."]:
-    "Запущений сервіс не підтримує попередній перегляд цього повідомлення. Ви все одно можете "
-      + "вибрати, чи повертати файли до попереднього стану. Під час підтвердження їх буде перевірено.",
   ["This running service cannot queue a separate turn. Your message has not been sent. Wait for "
       + "running tasks to finish, then restart the local service; reloading the window is not enough."]:
     "Запущений сервіс не може поставити в чергу окремий хід розмови. Ваше повідомлення не "
@@ -1490,6 +1496,8 @@ export default {
     "Інструменти із серверів MCP. Модель отримує до них доступ із bash за допомогою freehand mcp.",
   "Trash": "Кошик",
   "Trash is empty.": "Кошик порожній.",
+  "Retry compaction and continue": "Повторити стиснення й продовжити",
+  "Your messages are saved. Retrying may incur charges.": "Повідомлення збережено. Повторна спроба може бути платною.",
   "Try again": "Спробувати знову",
   "Turn on the models to list. Until then the picker shows everything the service offers.":
     "Увімкніть моделі, які потрібно відображати у списку. Доти у списку вибору будуть усі моделі, "
@@ -1919,4 +1927,23 @@ export default {
   "Temporary: not saved, and cleared when the page reloads":
     "Тимчасово: не зберігається і зникає після перезавантаження сторінки",
   "ask a side question without interrupting the model": "поставити побічне запитання, не перериваючи модель",
+  "Add files and more": "Додати файли та інше",
+  "Send now": "Надіслати зараз",
+  "Stop the current step and send the waiting messages now":
+    "Зупинити поточний крок і негайно надіслати повідомлення, що очікують",
+  "The model has read it already.": "Модель уже прочитала це повідомлення.",
+  "Previous slide": "Попередній слайд",
+  "Next slide": "Наступний слайд",
+  "Hidden slide": "Прихований слайд",
+  "Formula without a saved result": "Формула без збереженого результату",
+  "No slides to display": "Немає слайдів для відображення",
+  "Partial preview. Open the file in its app to see everything.":
+    "Частковий перегляд. Відкрийте файл у його програмі, щоб побачити все.",
+  "Chart": "Діаграма",
+  "Diagram": "Схема",
+  "Picture": "Рисунок",
+  "Embedded object": "Вбудований об’єкт",
+  "Shape": "Фігура",
+  "This document could not be previewed. Download it or open it with an app instead.":
+    "Не вдалося показати перегляд цього документа. Завантажте документ або відкрийте його в програмі.",
 };

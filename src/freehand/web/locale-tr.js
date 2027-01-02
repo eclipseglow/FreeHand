@@ -170,7 +170,9 @@ export default {
   "Add “$1”": "“$1” ekle",
   "Added": "Eklendi",
   "Additional folder added": "Ek klasör eklendi",
+  "Additional folder added; file access is off": "Ek klasör eklendi, dosya erişimi kapalı",
   "Additional folder removed": "Ek klasör kaldırıldı",
+  "Additional folder removed and file access revoked": "Ek klasör kaldırıldı ve dosya erişimi iptal edildi",
   "Additional folders": "Ek klasörler",
   "Additional folders…": "Ek klasörler…",
   "Address": "Adres",
@@ -587,11 +589,14 @@ export default {
   "Feedback added to draft": "Geri bildirim taslağa eklendi",
   "Fetch": "Getir",
   "Fewer providers": "Daha az sağlayıcı",
+  "File access allowed across this project": "Bu projenin tamamı için dosya erişimine izin verildi",
+  "File access allowed for this conversation": "Bu konuşma için dosya erişimine izin verildi",
+  "File access revoked": "Dosya erişimi iptal edildi",
   "File path copied": "Dosya yolu kopyalandı",
   "File preview": "Dosya önizlemesi",
-  "File preview unavailable. Your selection has not changed.": "Dosya önizlemesi kullanılamıyor. Seçiminiz değişmedi.",
+  "File preview unavailable. Retry or uncheck the box to undo only the conversation.":
+    "Dosya önizlemesi kullanılamıyor. Tekrar deneyin veya yalnızca konuşmayı geri almak için işareti kaldırın.",
   "Files": "Dosyalar",
-  "Files are checked again when you confirm.": "Onayladığınızda dosyalar yeniden kontrol edilir.",
   "Filter sessions": "Oturumları filtrele",
   "Filter this folder": "Bu klasörü filtrele",
   "Find in this conversation": "Bu sohbette bul",
@@ -1110,6 +1115,9 @@ export default {
     + "then reopen its address."]:
     "Proaktif soru ayarlarını değiştirmek için yerel hizmeti yeniden başlatın. freehand web'i durdurup "
       + "yeniden başlatın ve adresini tekrar açın.",
+  "Restart the local service to revert files, or uncheck the box to undo only the conversation.":
+    "Dosyaları geri almak için yerel hizmeti yeniden başlatın veya yalnızca konuşmayı geri almak için "
+      + "işareti kaldırın.",
   ["Restart the local service to use next-question suggestions. Reloading the window only "
       + "refreshes the interface."]:
     "Sonraki soru önerilerini kullanmak için yerel hizmeti yeniden başlatın. Pencereyi yeniden "
@@ -1160,6 +1168,9 @@ export default {
   "Reviewed ones leave this list; All still has them.":
     "İncelenenler bu listeden kaldırılır ancak Tümü bölümünde görünmeye devam eder.",
   "Rewind": "Geri sar",
+  "Rewound, but no saved context was found, so the model may still remember some of what came after this message.":
+    "Geri sarıldı, ancak kayıtlı bağlam bulunamadı; model bu mesajdan sonra gelenlerin bir "
+      + "kısmını hâlâ hatırlıyor olabilir.",
   "Rewound": "Geri sarıldı",
   "Room between lines of lists and messages": "Listelerin ve mesajların satır aralığı",
   "Run `gcloud auth application-default login`, and install freehand-ai[vertex].":
@@ -1287,8 +1298,6 @@ export default {
   "Skipped": "Atlandı",
   "Some attachments could not be added. Remove or reattach the failed files before sending.":
     "Bazı ekler eklenemedi. Göndermeden önce eklenemeyen dosyaları kaldırın veya yeniden ekleyin.",
-  "Some file changes may not be listed. Files are checked again when you confirm.":
-    "Bazı dosya değişiklikleri listelenmemiş olabilir. Onayladığınızda dosyalar yeniden kontrol edilir.",
   "Some models have no known price, so the totals leave them out.":
     "Bazı modellerin fiyatı bilinmediği için bu modeller toplamlara dahil edilmez.",
   "Some models have unknown pricing; totals are incomplete.":
@@ -1369,6 +1378,8 @@ export default {
   "The editor that Open in editor uses": "“Düzenleyicide aç” komutunun kullandığı düzenleyici",
   "The file checkpoint is still being saved. Only the conversation will be undone.":
     "Dosya denetim noktası hâlâ kaydediliyor. Yalnızca sohbet geri alınacak.",
+  "The file preview changed. Review the updated list before confirming.":
+    "Dosya önizlemesi değişti. Onaylamadan önce güncellenen listeyi gözden geçirin.",
   "The files could not be restored: Cannot restore $1: a folder is in the way. No files were changed.":
     "Dosyalar geri yüklenemedi: Hedef konumda bir klasör bulunduğu için $1 geri yüklenemiyor. "
       + "Hiçbir dosya değiştirilmedi.",
@@ -1431,12 +1442,13 @@ export default {
     "Bu dosya ikili biçimde ya da metin kodlaması UTF-8 değil. Dosyayı indirin veya bir uygulamayla açın.",
   "This is the folder Freehand was opened in: it stays":
     "Bu klasör Freehand’in açıldığı klasör olduğu için kaldırılmaz",
-  ["This may increase your costs. Each suggestion sends recent messages to that conversation's model in "
-    + "a separate request, not included in its cost counter. Cancelling cannot undo tokens already billed. "
-    + "Suggestions never send themselves."]:
-    "Bu, maliyetlerinizi artırabilir. Her öneri için sohbetin son kısmı ayrı bir istekle ilgili sohbetin "
-      + "modeline gönderilir. Bu istek sohbetin maliyet sayacına dahil edilmez. İptal işlemi, zaten "
-      + "ücretlendirilmiş tokenların ücretini geri almaz. Öneriler hiçbir zaman kendiliğinden gönderilmez.",
+  ["Each suggestion sends the conversation to its model once more, in a separate request not included "
+    + "in its cost counter. Freehand sends it only when the prompt cache should cover most of it, and "
+    + "stops in a conversation where that fails. It can still add some cost. Suggestions never send themselves."]:
+    "Her öneri, konuşmayı modeline bir kez daha gönderir; bu, maliyet sayacına dahil olmayan ayrı bir "
+      + "istektir. Freehand bunu yalnızca istem önbelleğinin büyük bölümünü karşılaması beklendiğinde "
+      + "gönderir ve bunun gerçekleşmediği konuşmada önerileri durdurur. Yine de küçük bir maliyet "
+      + "oluşabilir. Öneriler asla kendiliğinden gönderilmez.",
   "This model inherits connection defaults. Empty output uses the runtime default.":
     "Bu model bağlantının varsayılan ayarlarını devralır. Çıktı alanı boş bırakılırsa çalışma "
       + "ortamının varsayılan değeri kullanılır.",
@@ -1447,10 +1459,6 @@ export default {
       + "yaptığınız tüm düzenlemeler kaybolur.",
   "This restores the file as it was before your last message.":
     "Bu işlem dosyayı son mesajınızdan önceki haline geri yükler.",
-  ["This running service cannot preview this message. You can still choose whether to revert "
-      + "files; they will be checked when you confirm."]:
-    "Şu anda çalışan hizmet bu mesajın önizlemesini gösteremiyor. Yine de dosyaları önceki "
-      + "hâllerine döndürüp döndürmeyeceğinizi seçebilirsiniz. Onayladığınızda dosyalar kontrol edilir.",
   ["This running service cannot queue a separate turn. Your message has not been sent. Wait for "
       + "running tasks to finish, then restart the local service; reloading the window is not enough."]:
     "Şu anda çalışan hizmet ayrı bir etkileşim turunu sıraya ekleyemiyor. Mesajınız gönderilmedi. "
@@ -1482,6 +1490,8 @@ export default {
     "MCP sunucularının sunduğu araçlar. Model bu araçlara bash üzerinden freehand mcp komutuyla erişir.",
   "Trash": "Çöp kutusu",
   "Trash is empty.": "Çöp kutusu boş.",
+  "Retry compaction and continue": "Sıkıştırmayı tekrar dene ve devam et",
+  "Your messages are saved. Retrying may incur charges.": "Mesajlar kaydedildi. Tekrar denemek ücrete tabi olabilir.",
   "Try again": "Tekrar dene",
   "Turn on the models to list. Until then the picker shows everything the service offers.":
     "Listelemek istediğiniz modelleri etkinleştirin. O zamana kadar model seçicide hizmetin sunduğu "
@@ -1905,4 +1915,22 @@ export default {
     "Bu konuşmayı bölmeden hakkında soru sorun. Model, daha önce gördüklerine dayanarak yanıt verir.",
   "Temporary: not saved, and cleared when the page reloads": "Geçici: kaydedilmez, sayfa yenilendiğinde silinir",
   "ask a side question without interrupting the model": "modeli bölmeden ara soru sor",
+  "Add files and more": "Dosya ve daha fazlasını ekle",
+  "Send now": "Şimdi gönder",
+  "Stop the current step and send the waiting messages now": "Geçerli adımı durdur ve bekleyen mesajları şimdi gönder",
+  "The model has read it already.": "Model bunu zaten okudu.",
+  "Previous slide": "Önceki slayt",
+  "Next slide": "Sonraki slayt",
+  "Hidden slide": "Gizli slayt",
+  "Formula without a saved result": "Kaydedilmiş sonucu olmayan formül",
+  "No slides to display": "Görüntülenecek slayt yok",
+  "Partial preview. Open the file in its app to see everything.":
+    "Kısmi önizleme. Tamamını görmek için dosyayı kendi uygulamasında açın.",
+  "Chart": "Grafik",
+  "Diagram": "Diyagram",
+  "Picture": "Resim",
+  "Embedded object": "Gömülü nesne",
+  "Shape": "Şekil",
+  "This document could not be previewed. Download it or open it with an app instead.":
+    "Bu belgenin önizlemesi gösterilemedi. Belgeyi indirin veya bir uygulamayla açın.",
 };
