@@ -238,6 +238,20 @@ def test_discard_retargeted_link_preserves_edit_to_its_new_target(client):
     assert link.readlink() == Path("first.txt")
 
 
+def test_terminal_list_omits_output_and_the_selected_poll_keeps_its_cursor(client, monkeypatch):
+    from types import SimpleNamespace
+
+    sid, other = create(client), create(client, True)
+    terminal = SimpleNamespace(id="one", name="Shell", cwd="project", owner=sid, close=lambda: None,
+                               read=lambda after: {"output": "hello"[after:], "cursor": 5})
+    monkeypatch.setitem(client.hub.workbench.terminals, terminal.id, terminal)
+    assert get(client, "terminals", sid, summary="1")[1]["items"] == [{"id": "one", "name": "Shell", "cwd": "project"}]
+    assert get(client, "terminals", sid)[1]["items"] == [{"output": "hello", "cursor": 5}]
+    assert get(client, "terminals", sid, id="one", after=2)[1]["items"] == [{"output": "llo", "cursor": 5}]
+    assert not get(client, "terminals", other, summary="1")[1]["items"]
+    assert not get(client, "terminals", other, id="one")[1]["items"]
+
+
 def test_terminal_interaction_interrupt_and_owner_isolation(client):
     sid, other = create(client), create(client, True)
     status, terminal = post(client, "terminal", sid, action="start")
