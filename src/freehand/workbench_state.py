@@ -4,6 +4,7 @@ from __future__ import annotations
 import contextlib
 import json
 import sqlite3
+import time
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -34,6 +35,23 @@ def read() -> dict[str, str]:
         return dict(db.execute("SELECT key, value FROM ui"))
 
 
+def _touch_client(db: sqlite3.Connection, client: str) -> None:
+    # The browser creates a new UUID at each page load. Keep late pagehide writes ordered, but do not
+    # keep a revision for every key of every page forever. Run under the patch's BEGIN IMMEDIATE.
+    day = int(time.time() // 86400)
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='revision_clients'").fetchone():
+        db.execute("CREATE TABLE revision_clients (client TEXT PRIMARY KEY, last_day INTEGER NOT NULL)")
+        db.execute("CREATE INDEX revisions_by_client ON revisions(client)")
+        db.execute("CREATE INDEX clients_by_day ON revision_clients(last_day)")
+        db.execute("INSERT INTO revision_clients SELECT DISTINCT client, ? FROM revisions", (day,))
+    db.execute("INSERT INTO revision_clients VALUES (?, ?) ON CONFLICT(client) DO UPDATE SET last_day=excluded.last_day "
+               "WHERE last_day < excluded.last_day", (client, day))
+    cutoff = day - 30
+    db.execute("DELETE FROM revisions WHERE client IN (SELECT client FROM revision_clients WHERE last_day < ?)",
+               (cutoff,))
+    db.execute("DELETE FROM revision_clients WHERE last_day < ?", (cutoff,))
+
+
 def patch(changes: dict[str, Any], client: str = "", seq: int = 0) -> dict[str, bool]:
     if not isinstance(changes, dict) or len(changes) > 100:
         raise ValueError("Invalid UI state patch.")
@@ -41,6 +59,8 @@ def patch(changes: dict[str, Any], client: str = "", seq: int = 0) -> dict[str, 
         raise ValueError("Invalid draft revision.")
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
+        if client:
+            _touch_client(db, client)
 
         def newer(key: str) -> bool:
             if not client:

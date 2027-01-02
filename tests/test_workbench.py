@@ -333,6 +333,27 @@ def test_state_bad_values_are_transactional():
         workbench.parse_mcp("test", "missing-equals")
 
 
+def test_only_inactive_clients_lose_old_revisions(monkeypatch):
+    from types import SimpleNamespace
+
+    day = 100
+    monkeypatch.setattr(workbench_state, "time", SimpleNamespace(time=lambda: day * 86400))
+    with workbench_state.connect() as db:
+        db.execute("INSERT INTO revisions VALUES ('theme', 'legacy', 5)")
+    workbench_state.patch({"theme": "stale"}, "legacy", 4)
+    assert "theme" not in workbench_state.read()
+    workbench_state.patch({"freehand.drafts": {"x": "saved"}}, "closed", 1)
+    workbench_state.patch({"theme": "dark"}, "active", 2)
+    day += 20
+    workbench_state.patch({"sidebar": "left"}, "active", 3)
+    day += 11
+    workbench_state.patch({"theme": "stale"}, "active", 1)
+    with workbench_state.connect() as db:
+        assert db.execute("SELECT DISTINCT client FROM revisions").fetchall() == [("active",)]
+    assert workbench_state.read()["theme"] == "dark"
+    assert json.loads(workbench_state.read()["freehand.drafts"]) == {"x": "saved"}
+
+
 def test_out_of_order_unload_writes_cannot_replace_newer_draft():
     workbench_state.patch({"freehand.drafts": {"A": "new"}}, "tab", 2)
     workbench_state.patch({"freehand.drafts": {"A": "old", "B": "other"}}, "tab", 1)
