@@ -538,9 +538,9 @@ export default {
   "File access revoked": "ファイルへのアクセス許可を取り消しました",
   "File path copied": "ファイルパスをコピーしました",
   "File preview": "ファイルのプレビュー",
-  "File preview unavailable. Your selection has not changed.": "ファイルをプレビューできません。選択内容は変更されていません。",
+  "File preview unavailable. Retry or uncheck the box to undo only the conversation.":
+    "ファイルをプレビューできません。再試行するか、チェックを外して会話だけを元に戻してください。",
   "Files": "ファイル",
-  "Files are checked again when you confirm.": "確定時にファイルを再確認します。",
   "Filter sessions": "セッションを絞り込む",
   "Filter this folder": "このフォルダー内を絞り込む",
   "Find in this conversation": "この会話内を検索",
@@ -1021,6 +1021,8 @@ export default {
   "Restart the local service to change proactive question settings.": "自発的な質問の設定を変更するには、ローカルサービスを再起動してください。",
   ["Restart the local service to change proactive question settings. Stop and restart freehand web, "
     + "then reopen its address."]: "自発的な質問の設定を変更するには、ローカルサービスを再起動してください。freehand web を停止して再起動し、アドレスを開き直してください。",
+  "Restart the local service to revert files, or uncheck the box to undo only the conversation.":
+    "ファイルを元に戻すにはローカルサービスを再起動してください。会話だけを元に戻すにはチェックを外してください。",
   ["Restart the local service to use next-question suggestions. Reloading the window only "
       + "refreshes the interface."]:
     "次の質問の候補を表示するには、ローカルサービスを再起動してください。ウィンドウの再読み込みでは、画面のみが更新されます。",
@@ -1182,8 +1184,6 @@ export default {
   "Skipped": "スキップ済み",
   "Some attachments could not be added. Remove or reattach the failed files before sending.":
     "一部の添付ファイルを追加できませんでした。送信する前に、追加できなかったファイルを取り除くか、添付し直してください。",
-  "Some file changes may not be listed. Files are checked again when you confirm.":
-    "一部のファイルの変更が一覧に表示されていない可能性があります。確定時にファイルを再チェックします。",
   "Some models have no known price, so the totals leave them out.": "料金が不明なモデルは合計に含まれていません。",
   "Some models have unknown pricing; totals are incomplete.": "料金が不明なモデルがあるため、合計はすべての料金を反映していません。",
   "Something else…": "その他…",
@@ -1254,6 +1254,8 @@ export default {
   "The diff is long; only its beginning is shown.": "差分が長いため、冒頭のみ表示しています。",
   "The editor that Open in editor uses": "「エディターで開く」で使用するエディター",
   "The file checkpoint is still being saved. Only the conversation will be undone.": "ファイルのチェックポイントを保存中です。会話のみが元に戻ります。",
+  "The file preview changed. Review the updated list before confirming.":
+    "ファイルのプレビューが変わりました。更新された一覧を確認してから確定してください。",
   "The files could not be restored: Cannot restore $1: a folder is in the way. No files were changed.":
     "ファイルを復元できませんでした。$1 の復元先にフォルダーがあります。ファイルは変更されていません。",
   "The files could not be restored: The selected files changed. Review the latest changes and try again.":
@@ -1317,9 +1319,6 @@ export default {
       + "edits will be lost."]:
     "ファイル全体を前回のメッセージの直前のバージョンに置き換えます。それ以降に手動で編集した内容はすべて失われます。",
   "This restores the file as it was before your last message.": "ファイルを前回のメッセージの直前の状態に復元します。",
-  ["This running service cannot preview this message. You can still choose whether to revert "
-      + "files; they will be checked when you confirm."]:
-    "現在実行中のサービスでは、このメッセージをプレビューできません。ファイルを元に戻すかどうかは選択できます。確定時にファイルをチェックします。",
   ["This running service cannot queue a separate turn. Your message has not been sent. Wait for "
       + "running tasks to finish, then restart the local service; reloading the window is not enough."]:
     "現在実行中のサービスでは、別のターンをキューに追加できません。メッセージは送信されていません。実行中のタスクが完了するのを待ってから、ローカルサービスを再起動してください。"

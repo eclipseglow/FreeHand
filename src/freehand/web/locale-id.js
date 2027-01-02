@@ -597,10 +597,9 @@ export default {
   "File access revoked": "Akses file dicabut",
   "File path copied": "Jalur berkas disalin",
   "File preview": "Pratinjau berkas",
-  "File preview unavailable. Your selection has not changed.":
-    "Pratinjau berkas tidak tersedia. Pilihan Anda tidak berubah.",
+  "File preview unavailable. Retry or uncheck the box to undo only the conversation.":
+    "Pratinjau berkas tidak tersedia. Coba lagi atau hapus centang untuk membatalkan percakapan saja.",
   "Files": "Berkas",
-  "Files are checked again when you confirm.": "Berkas diperiksa kembali saat Anda mengonfirmasi.",
   "Filter sessions": "Filter sesi",
   "Filter this folder": "Filter folder ini",
   "Find in this conversation": "Cari dalam percakapan ini",
@@ -1119,6 +1118,8 @@ export default {
     + "then reopen its address."]:
     "Mulai ulang layanan lokal untuk mengubah pengaturan pertanyaan proaktif. Hentikan dan mulai ulang "
       + "freehand web, lalu buka kembali alamatnya.",
+  "Restart the local service to revert files, or uncheck the box to undo only the conversation.":
+    "Mulai ulang layanan lokal untuk memulihkan berkas atau hapus centang untuk membatalkan percakapan saja.",
   ["Restart the local service to use next-question suggestions. Reloading the window only "
       + "refreshes the interface."]:
     "Mulai ulang layanan lokal untuk menggunakan saran pertanyaan berikutnya. Memuat ulang jendela "
@@ -1297,8 +1298,6 @@ export default {
   "Some attachments could not be added. Remove or reattach the failed files before sending.":
     "Beberapa lampiran tidak dapat ditambahkan. Keluarkan atau lampirkan ulang berkas yang gagal "
       + "ditambahkan sebelum mengirim.",
-  "Some file changes may not be listed. Files are checked again when you confirm.":
-    "Beberapa perubahan berkas mungkin tidak tercantum. Berkas akan diperiksa lagi saat Anda mengonfirmasi.",
   "Some models have no known price, so the totals leave them out.":
     "Harga beberapa model tidak diketahui, jadi model tersebut tidak disertakan dalam perhitungan total.",
   "Some models have unknown pricing; totals are incomplete.":
@@ -1380,6 +1379,8 @@ export default {
   "The file checkpoint is still being saved. Only the conversation will be undone.":
     "Proses penyimpanan titik pemulihan berkas belum selesai. Hanya perubahan pada percakapan yang "
       + "akan diurungkan.",
+  "The file preview changed. Review the updated list before confirming.":
+    "Pratinjau berkas berubah. Periksa daftar terbaru sebelum mengonfirmasi.",
   "The files could not be restored: Cannot restore $1: a folder is in the way. No files were changed.":
     "Berkas tidak dapat dipulihkan: tidak dapat memulihkan $1 karena ada folder yang menghalangi. "
       + "Tidak ada berkas yang diubah.",
@@ -1460,11 +1461,6 @@ export default {
       + "manual setelahnya akan hilang.",
   "This restores the file as it was before your last message.":
     "Berkas akan dipulihkan ke keadaan sebelum pesan terakhir Anda.",
-  ["This running service cannot preview this message. You can still choose whether to revert "
-      + "files; they will be checked when you confirm."]:
-    "Layanan yang sedang berjalan tidak dapat menampilkan pratinjau pesan ini. Anda tetap dapat "
-      + "memilih apakah akan mengembalikan berkas ke versi sebelumnya. Berkas akan diperiksa saat Anda "
-      + "mengonfirmasi.",
   ["This running service cannot queue a separate turn. Your message has not been sent. Wait for "
       + "running tasks to finish, then restart the local service; reloading the window is not enough."]:
     "Layanan yang sedang berjalan tidak dapat mengantrekan giliran terpisah. Pesan Anda belum "

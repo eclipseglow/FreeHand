@@ -617,7 +617,10 @@ def test_what_a_turn_changed_is_shown_undone_and_rewound(project):
         status, back = project.request(at + "/rewind", {"n": 1, "what": "conversation"})
         assert status == 200 and back["text"] == "second" and back["conversation"] is True
         assert [e["text"] for e in back["history"] if e["type"] == "user"] == ["first"]
-        status, back = project.request(at + "/rewind", {"n": 0, "what": "code"})
+        status, shown = project.request(at + "/rewind-preview?n=0")
+        assert status == 200
+        body = {"n": 0, "what": "code", "revision": shown["revision"]}
+        status, back = project.request(at + "/rewind", body)
         assert status == 200 and back["files"] == 1 and back["text"] == "" and not (cwd / "a.txt").exists()
 
         status, ctx = project.request(at + "/context")

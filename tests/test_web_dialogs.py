@@ -33,7 +33,7 @@ def preview(page, files=None):
         {"path": "build_4_score_cost.py", "status": "A"},
         {"path": "build_figs_3_4_5.py", "status": "A"},
     ]
-    page.eval("held[0].resolve(" + json.dumps({"files": data}) + ")")
+    page.eval("held[0].resolve(" + json.dumps({"files": data, "revision": "shown"}) + ")")
     page.wait_for("!dialog.querySelector('.rewind-confirm').disabled")
 
 
@@ -142,7 +142,7 @@ def test_rewind_preview_failure_retry_and_late_result(page):
     assert page.eval("dialog.querySelector('.rewind-confirm').disabled")
     page.eval("held[0].reject(new Error('Preview unavailable'))")
     page.wait_for("Boolean(dialog.querySelector('.rewind-status button'))")
-    assert page.eval("!dialog.querySelector('.rewind-confirm').disabled && "
+    assert page.eval("dialog.querySelector('.rewind-confirm').disabled && "
                      "!dialog.querySelector('[name=revert-files]').disabled && "
                      "dialog.querySelector('[name=revert-files]').checked")
     click(page, '.rewind-status button')
@@ -237,7 +237,7 @@ def test_preview_failure_and_retry_keep_the_explicit_conversation_only_choice(pa
     click(page, '[name=revert-files]')
     click(page, '.rewind-status button')
     page.wait_for("held.length === 2")
-    page.eval("held[1].resolve({files:[{path:'sample.txt',status:'A'}]})")
+    page.eval("held[1].resolve({revision:'shown',files:[{path:'sample.txt',status:'A'}]})")
     page.wait_for("Boolean(dialog.querySelector('.rewind-file'))")
     assert page.eval("!dialog.querySelector('[name=revert-files]').checked")
     assert page.eval("!dialog.querySelector('.rewind-error-detail') && !dialog.querySelector('.rewind-status button')")

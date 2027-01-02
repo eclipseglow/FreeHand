@@ -538,9 +538,9 @@ export default {
   "File access revoked": "파일 접근 권한을 취소했습니다",
   "File path copied": "파일 경로 복사됨",
   "File preview": "파일 미리 보기",
-  "File preview unavailable. Your selection has not changed.": "파일을 미리 볼 수 없습니다. 선택 항목은 변경되지 않았습니다.",
+  "File preview unavailable. Retry or uncheck the box to undo only the conversation.":
+    "파일을 미리 볼 수 없습니다. 다시 시도하거나 선택을 해제해 대화만 되돌리세요.",
   "Files": "파일",
-  "Files are checked again when you confirm.": "확인 시 파일을 다시 검사합니다.",
   "Filter sessions": "세션 필터링",
   "Filter this folder": "이 폴더 필터링",
   "Find in this conversation": "이 대화에서 찾기",
@@ -1020,6 +1020,8 @@ export default {
   "Restart the local service to change proactive question settings.": "먼저 질문하기 설정을 변경하려면 로컬 서비스를 다시 시작하세요.",
   ["Restart the local service to change proactive question settings. Stop and restart freehand web, "
     + "then reopen its address."]: "먼저 질문하기 설정을 변경하려면 로컬 서비스를 다시 시작하세요. freehand web을 중지한 후 다시 시작하고 주소를 다시 여세요.",
+  "Restart the local service to revert files, or uncheck the box to undo only the conversation.":
+    "파일을 되돌리려면 로컬 서비스를 다시 시작하세요. 대화만 되돌리려면 선택을 해제하세요.",
   ["Restart the local service to use next-question suggestions. Reloading the window only "
       + "refreshes the interface."]:
     "다음 질문 추천을 사용하려면 로컬 서비스를 재시작하세요. 창을 다시 로드하면 인터페이스만 새로 고쳐집니다.",
@@ -1182,8 +1184,6 @@ export default {
   "Skipped": "건너뜀",
   "Some attachments could not be added. Remove or reattach the failed files before sending.":
     "일부 파일을 첨부하지 못했습니다. 보내기 전에 첨부에 실패한 파일을 제거하거나 다시 첨부하세요.",
-  "Some file changes may not be listed. Files are checked again when you confirm.":
-    "일부 파일 변경 사항이 목록에 표시되지 않을 수 있습니다. 확인 시 파일을 다시 검사합니다.",
   "Some models have no known price, so the totals leave them out.": "일부 모델은 요금을 알 수 없어 합계에서 제외됩니다.",
   "Some models have unknown pricing; totals are incomplete.": "일부 모델의 요금을 알 수 없어 합계가 불완전합니다.",
   "Something else…": "기타…",
@@ -1255,6 +1255,8 @@ export default {
   "The editor that Open in editor uses": "‘편집기에서 열기’에 사용할 편집기",
   "The file checkpoint is still being saved. Only the conversation will be undone.":
     "아직 파일 체크포인트를 저장하고 있습니다. 대화만 실행 취소됩니다.",
+  "The file preview changed. Review the updated list before confirming.":
+    "파일 미리 보기가 변경되었습니다. 확인하기 전에 업데이트된 목록을 검토하세요.",
   "The files could not be restored: Cannot restore $1: a folder is in the way. No files were changed.":
     "파일을 복원할 수 없습니다. $1 경로에 폴더가 있어 해당 파일을 복원할 수 없습니다. 변경된 파일은 없습니다.",
   "The files could not be restored: The selected files changed. Review the latest changes and try again.":
@@ -1317,9 +1319,6 @@ export default {
       + "edits will be lost."]:
     "파일 전체를 마지막 메시지 이전 버전으로 교체합니다. 이후에 직접 수정한 내용은 모두 사라집니다.",
   "This restores the file as it was before your last message.": "파일을 마지막 메시지 이전 상태로 복원합니다.",
-  ["This running service cannot preview this message. You can still choose whether to revert "
-      + "files; they will be checked when you confirm."]:
-    "현재 실행 중인 서비스에서는 이 메시지를 미리 볼 수 없습니다. 파일을 되돌릴지는 선택할 수 있으며, 확인 시 파일을 검사합니다.",
   ["This running service cannot queue a separate turn. Your message has not been sent. Wait for "
       + "running tasks to finish, then restart the local service; reloading the window is not enough."]:
     "현재 실행 중인 서비스에서는 별도 턴을 대기열에 추가할 수 없습니다. 메시지가 전송되지 않았습니다. 실행 중인 작업이 끝날 때까지 기다린 다음 로컬 서비스를 다시 "

@@ -518,9 +518,9 @@
     "File access revoked": "已撤销文件访问权限",
     "File path copied": "已复制文件路径",
     "File preview": "文件预览",
-    "File preview unavailable. Your selection has not changed.": "暂时无法预览文件改动，已保留你的回退选项。",
+    "File preview unavailable. Retry or uncheck the box to undo only the conversation.":
+      "暂时无法预览文件。请重试，或取消勾选以仅回退对话。",
     "Files": "文件",
-    "Files are checked again when you confirm.": "确认时会再次检查文件是否可以安全回退。",
     "Filter sessions": "筛选会话",
     "Filter this folder": "筛选当前文件夹",
     "Find in this conversation": "在此会话中查找",
@@ -983,6 +983,8 @@
     "Restart the local service to change proactive question settings.": "请重启本地服务以更改主动提问设置。",
     ["Restart the local service to change proactive question settings. Stop and restart freehand web, "
       + "then reopen its address."]: "请重启本地服务以更改主动提问设置。请停止并重新启动 freehand web，然后重新打开服务地址。",
+    "Restart the local service to revert files, or uncheck the box to undo only the conversation.":
+      "请重启本地服务后再回退文件，或取消勾选以仅回退对话。",
     ["Restart the local service to use next-question suggestions. Reloading the window only refreshes the "
       + "interface."]: "重启本地服务后即可使用下一问建议，仅重新加载窗口不会更新后端服务。",
     ["Restart the local service to use next-question suggestions. Reloading the window only refreshes the "
@@ -1140,7 +1142,6 @@
     "Skipped": "已跳过",
     "Some attachments could not be added. Remove or reattach the failed files before sending.":
       "部分附件添加失败。请先移除或重新添加失败的文件，再发送消息。",
-    "Some file changes may not be listed. Files are checked again when you confirm.": "部分文件改动可能未列出，确认时会再次检查文件是否可以安全回退。",
     "Some models have no known price, so the totals leave them out.": "部分模型没有已知价格，总计未包含它们。",
     "Some models have unknown pricing; totals are incomplete.": "部分模型价格未知，总额不完整。",
     "Something else…": "其他回答…",
@@ -1208,6 +1209,8 @@
     "The diff is long; only its beginning is shown.": "差异较长，仅显示开头部分。",
     "The editor that Open in editor uses": "“在编辑器中打开”使用的编辑器",
     "The file checkpoint is still being saved. Only the conversation will be undone.": "文件检查点仍在保存中，本次仅回退对话。",
+    "The file preview changed. Review the updated list before confirming.":
+      "文件预览已变化。请检查更新后的列表，再确认回退。",
     "The files could not be restored: Cannot restore $1: a folder is in the way. No files were changed.":
       "无法还原“$1”：此路径已有文件夹。未改动任何文件。",
     "The files could not be restored: The selected files changed. Review the latest changes and try again.":
@@ -1278,8 +1281,6 @@
     ["This replaces the entire file with the version from before your last message. Any later manual "
       + "edits will be lost."]: "整个文件将还原到你发送上一条消息之前的状态，之后的手动修改也会丢失。",
     "This restores the file as it was before your last message.": "文件将恢复到你发送上一条消息之前的状态。",
-    ["This running service cannot preview this message. You can still choose whether to revert files; "
-      + "they will be checked when you confirm."]: "当前本地服务不支持预览这条消息。你仍可选择是否回退文件，确认时会检查。",
     ["This running service cannot queue a separate turn. Your message has not been sent. Wait for running "
       + "tasks to finish, then restart the local service; reloading the window is not enough."]:
       "当前本地服务不支持排队到下一轮，消息尚未发送。请等待正在运行的任务结束后重启本地服务；仅刷新窗口不够。",

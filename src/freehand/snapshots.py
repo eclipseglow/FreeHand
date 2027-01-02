@@ -1008,7 +1008,7 @@ class Snapshots(_Store):
             return files, planned.revision(entries[at:])
 
     def restore_to(self, commit: str, require_end: bool = False, force: bool = False,
-                   revision: str | None = None) -> list[tuple[str, str]]:
+                   revision: str | None = None, *, require_preview: bool = False) -> list[tuple[str, str]]:
         """Rewind: take back the edits of the turns from *commit* on, which and the later checkpoints are dropped.
         A change someone else made to the same lines stops it (SnapshotConflict) unless *force*; the files as they
         were are then in `overwritten` for restore_paths()."""
@@ -1019,14 +1019,18 @@ class Snapshots(_Store):
             # Force only covers the conflicts the person saw, not edits made while the dialog was open.
             if revision is not None and (planned is None or revision != planned.revision(entries[at:])):
                 raise StalePreview("The file preview changed. Review the updated list before confirming.")
-            if require_end and planned is None:
+            if (require_end or require_preview) and planned is None:
                 raise SnapshotError("These checkpoints have no recorded turn end. Use Git to restore reviewed files.")
-            changes = self._restore(commit) if planned is None else self._apply(planned, force=force)
+            if planned is None:
+                changes = self._restore(commit)
+            else:
+                changes = self._apply(planned, force=force, missing_preview=require_preview and revision is None)
             if changes or not require_end:
                 self._save(entries[:at])
         return changes
 
-    def _apply(self, planned: _RestorePlan, force: bool = False) -> list[tuple[str, str]]:
+    def _apply(self, planned: _RestorePlan, force: bool = False, *,
+               missing_preview: bool = False) -> list[tuple[str, str]]:
         now, steps, current = planned
         blocked = [path for path, how, _, _ in steps if how == "blocked"]
         if blocked:
@@ -1036,6 +1040,9 @@ class Snapshots(_Store):
             raise SnapshotConflict(conflicts)
         changes = [(_status(current.get(path), result), path) for path, _, result, _ in steps]
         self._check_restore(changes)
+        # Older clients can omit the revision. Never let that authorize a write, even with force=True.
+        if changes and missing_preview:
+            raise StalePreview("Preview the file changes before confirming.")
         by_source: dict[str, list[str]] = {}
         for path, _, result, source in steps:
             if result is not None and not isinstance(result, bytes):

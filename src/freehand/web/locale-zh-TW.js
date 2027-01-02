@@ -526,9 +526,9 @@ export default {
   "File access revoked": "已撤銷檔案存取權",
   "File path copied": "已複製檔案路徑",
   "File preview": "檔案預覽",
-  "File preview unavailable. Your selection has not changed.": "暫時無法預覽檔案改動，已保留你的回退選項。",
+  "File preview unavailable. Retry or uncheck the box to undo only the conversation.":
+    "暫時無法預覽檔案。請重試，或取消勾選以僅復原對話。",
   "Files": "檔案",
-  "Files are checked again when you confirm.": "確認時會再次檢查檔案是否可以安全回退。",
   "Filter sessions": "篩選會話",
   "Filter this folder": "篩選當前資料夾",
   "Find in this conversation": "在此會話中查詢",
@@ -993,6 +993,8 @@ export default {
   "Restart the local service to change proactive question settings.": "請重新啟動本機服務以變更主動提問設定。",
   ["Restart the local service to change proactive question settings. Stop and restart freehand web, "
     + "then reopen its address."]: "請重新啟動本機服務以變更主動提問設定。請停止並重新啟動 freehand web，然後重新開啟服務網址。",
+  "Restart the local service to revert files, or uncheck the box to undo only the conversation.":
+    "請重新啟動本機服務後再復原檔案，或取消勾選以僅復原對話。",
   ["Restart the local service to use next-question suggestions. Reloading the window only "
       + "refreshes the interface."]:
     "重啟本機服務後即可使用下一問建議，僅重新載入視窗不會更新後端服務。",
@@ -1152,7 +1154,6 @@ export default {
   "Skipped": "已跳過",
   "Some attachments could not be added. Remove or reattach the failed files before sending.":
     "部分附件新增失敗。請先移除或重新新增失敗的檔案，再傳送訊息。",
-  "Some file changes may not be listed. Files are checked again when you confirm.": "部分檔案改動可能未列出，確認時會再次檢查檔案是否可以安全回退。",
   "Some models have no known price, so the totals leave them out.": "部分模型沒有已知價格，總計未包含它們。",
   "Some models have unknown pricing; totals are incomplete.": "部分模型價格未知，總額不完整。",
   "Something else…": "其他回答…",
@@ -1223,6 +1224,8 @@ export default {
   "The diff is long; only its beginning is shown.": "差異較長，僅顯示開頭部分。",
   "The editor that Open in editor uses": "「在編輯器中開啟」使用的編輯器",
   "The file checkpoint is still being saved. Only the conversation will be undone.": "檔案檢查點仍在儲存中，本次僅回退對話。",
+  "The file preview changed. Review the updated list before confirming.":
+    "檔案預覽已變更。請檢查更新後的清單，再確認復原。",
   "The files could not be restored: Cannot restore $1: a folder is in the way. No files were changed.":
     "無法還原「$1」：此路徑已有資料夾。未改動任何檔案。",
   "The files could not be restored: The selected files changed. Review the latest changes and try again.":
@@ -1283,9 +1286,6 @@ export default {
       + "edits will be lost."]:
     "整個檔案將還原到你傳送上一條訊息之前的狀態，之後的手動修改也會丟失。",
   "This restores the file as it was before your last message.": "檔案將恢復到你傳送上一條訊息之前的狀態。",
-  ["This running service cannot preview this message. You can still choose whether to revert "
-      + "files; they will be checked when you confirm."]:
-    "當前本機服務不支援預覽這條訊息。你仍可選擇是否回退檔案，確認時會檢查。",
   ["This running service cannot queue a separate turn. Your message has not been sent. Wait for "
       + "running tasks to finish, then restart the local service; reloading the window is not enough."]:
     "當前本機服務不支援排隊到下一輪，訊息尚未傳送。請等待正在執行的任務結束後重啟本機服務；僅重新整理視窗不夠。",

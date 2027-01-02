@@ -594,9 +594,9 @@ export default {
   "File access revoked": "Dosya erişimi iptal edildi",
   "File path copied": "Dosya yolu kopyalandı",
   "File preview": "Dosya önizlemesi",
-  "File preview unavailable. Your selection has not changed.": "Dosya önizlemesi kullanılamıyor. Seçiminiz değişmedi.",
+  "File preview unavailable. Retry or uncheck the box to undo only the conversation.":
+    "Dosya önizlemesi kullanılamıyor. Tekrar deneyin veya yalnızca konuşmayı geri almak için işareti kaldırın.",
   "Files": "Dosyalar",
-  "Files are checked again when you confirm.": "Onayladığınızda dosyalar yeniden kontrol edilir.",
   "Filter sessions": "Oturumları filtrele",
   "Filter this folder": "Bu klasörü filtrele",
   "Find in this conversation": "Bu sohbette bul",
@@ -1115,6 +1115,9 @@ export default {
     + "then reopen its address."]:
     "Proaktif soru ayarlarını değiştirmek için yerel hizmeti yeniden başlatın. freehand web'i durdurup "
       + "yeniden başlatın ve adresini tekrar açın.",
+  "Restart the local service to revert files, or uncheck the box to undo only the conversation.":
+    "Dosyaları geri almak için yerel hizmeti yeniden başlatın veya yalnızca konuşmayı geri almak için "
+      + "işareti kaldırın.",
   ["Restart the local service to use next-question suggestions. Reloading the window only "
       + "refreshes the interface."]:
     "Sonraki soru önerilerini kullanmak için yerel hizmeti yeniden başlatın. Pencereyi yeniden "
@@ -1295,8 +1298,6 @@ export default {
   "Skipped": "Atlandı",
   "Some attachments could not be added. Remove or reattach the failed files before sending.":
     "Bazı ekler eklenemedi. Göndermeden önce eklenemeyen dosyaları kaldırın veya yeniden ekleyin.",
-  "Some file changes may not be listed. Files are checked again when you confirm.":
-    "Bazı dosya değişiklikleri listelenmemiş olabilir. Onayladığınızda dosyalar yeniden kontrol edilir.",
   "Some models have no known price, so the totals leave them out.":
     "Bazı modellerin fiyatı bilinmediği için bu modeller toplamlara dahil edilmez.",
   "Some models have unknown pricing; totals are incomplete.":
@@ -1377,6 +1378,8 @@ export default {
   "The editor that Open in editor uses": "“Düzenleyicide aç” komutunun kullandığı düzenleyici",
   "The file checkpoint is still being saved. Only the conversation will be undone.":
     "Dosya denetim noktası hâlâ kaydediliyor. Yalnızca sohbet geri alınacak.",
+  "The file preview changed. Review the updated list before confirming.":
+    "Dosya önizlemesi değişti. Onaylamadan önce güncellenen listeyi gözden geçirin.",
   "The files could not be restored: Cannot restore $1: a folder is in the way. No files were changed.":
     "Dosyalar geri yüklenemedi: Hedef konumda bir klasör bulunduğu için $1 geri yüklenemiyor. "
       + "Hiçbir dosya değiştirilmedi.",
@@ -1456,10 +1459,6 @@ export default {
       + "yaptığınız tüm düzenlemeler kaybolur.",
   "This restores the file as it was before your last message.":
     "Bu işlem dosyayı son mesajınızdan önceki haline geri yükler.",
-  ["This running service cannot preview this message. You can still choose whether to revert "
-      + "files; they will be checked when you confirm."]:
-    "Şu anda çalışan hizmet bu mesajın önizlemesini gösteremiyor. Yine de dosyaları önceki "
-      + "hâllerine döndürüp döndürmeyeceğinizi seçebilirsiniz. Onayladığınızda dosyalar kontrol edilir.",
   ["This running service cannot queue a separate turn. Your message has not been sent. Wait for "
       + "running tasks to finish, then restart the local service; reloading the window is not enough."]:
     "Şu anda çalışan hizmet ayrı bir etkileşim turunu sıraya ekleyemiyor. Mesajınız gönderilmedi. "

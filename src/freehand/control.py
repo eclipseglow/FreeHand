@@ -1459,7 +1459,8 @@ class Controller:
         if (code and record and record.get("commit") and not self.snaps.disabled
                 and self.snaps.has_checkpoint(record["commit"])):
             try:
-                changes = self.snaps.restore_to(record["commit"], require_end=True, force=force, revision=revision)
+                changes = self.snaps.restore_to(record["commit"], require_end=True, force=force,
+                                                revision=revision, require_preview=True)
                 overwritten = self.snaps.overwritten[1] if self.snaps.overwritten else []
             except StalePreview:
                 raise

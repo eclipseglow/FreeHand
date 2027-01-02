@@ -601,10 +601,9 @@ export default {
   "File access revoked": "Доступ до файлів відкликано",
   "File path copied": "Шлях до файлу скопійовано",
   "File preview": "Перегляд файлу",
-  "File preview unavailable. Your selection has not changed.":
-    "Попередній перегляд файлу недоступний. Ваш вибір не змінено.",
+  "File preview unavailable. Retry or uncheck the box to undo only the conversation.":
+    "Попередній перегляд недоступний. Повторіть спробу або зніміть прапорець, щоб відкотити лише розмову.",
   "Files": "Файли",
-  "Files are checked again when you confirm.": "Під час підтвердження файли перевіряються повторно.",
   "Filter sessions": "Фільтрувати сеанси",
   "Filter this folder": "Фільтрувати вміст цієї папки",
   "Find in this conversation": "Знайти в цій розмові",
@@ -1125,6 +1124,8 @@ export default {
     + "then reopen its address."]:
     "Перезапустіть локальну службу, щоб змінити налаштування запитань з ініціативи моделі. Зупиніть і "
       + "знову запустіть freehand web, потім повторно відкрийте його адресу.",
+  "Restart the local service to revert files, or uncheck the box to undo only the conversation.":
+    "Перезапустіть локальну службу для відновлення файлів або зніміть прапорець, щоб відкотити лише розмову.",
   ["Restart the local service to use next-question suggestions. Reloading the window only "
       + "refreshes the interface."]:
     "Щоб використовувати підказки для наступного запитання, перезапустіть локальний сервіс. "
@@ -1305,8 +1306,6 @@ export default {
   "Skipped": "Пропущено",
   "Some attachments could not be added. Remove or reattach the failed files before sending.":
     "Не вдалося додати деякі вкладення. Перед надсиланням приберіть відповідні файли або прикріпіть їх знову.",
-  "Some file changes may not be listed. Files are checked again when you confirm.":
-    "У списку можуть відображатися не всі зміни у файлах. Під час підтвердження файли буде перевірено ще раз.",
   "Some models have no known price, so the totals leave them out.":
     "Ціни на деякі моделі невідомі, тому ці моделі не враховано в підсумках.",
   "Some models have unknown pricing; totals are incomplete.": "Ціни на деякі моделі невідомі, тому підсумки неповні.",
@@ -1386,6 +1385,8 @@ export default {
   "The editor that Open in editor uses": "Редактор для команди «Відкрити в редакторі»",
   "The file checkpoint is still being saved. Only the conversation will be undone.":
     "Контрольна точка файлів іще зберігається. До попереднього стану повернеться лише розмова.",
+  "The file preview changed. Review the updated list before confirming.":
+    "Попередній перегляд файлів змінився. Перевірте оновлений список перед підтвердженням.",
   "The files could not be restored: Cannot restore $1: a folder is in the way. No files were changed.":
     "Не вдалося відновити файли: відновленню $1 заважає папка за цим шляхом. Жодного файлу не змінено.",
   "The files could not be restored: The selected files changed. Review the latest changes and try again.":
@@ -1465,10 +1466,6 @@ export default {
       + "пізніше вручну зміни буде втрачено.",
   "This restores the file as it was before your last message.":
     "Файл буде відновлено до стану перед вашим останнім повідомленням.",
-  ["This running service cannot preview this message. You can still choose whether to revert "
-      + "files; they will be checked when you confirm."]:
-    "Запущений сервіс не підтримує попередній перегляд цього повідомлення. Ви все одно можете "
-      + "вибрати, чи повертати файли до попереднього стану. Під час підтвердження їх буде перевірено.",
   ["This running service cannot queue a separate turn. Your message has not been sent. Wait for "
       + "running tasks to finish, then restart the local service; reloading the window is not enough."]:
     "Запущений сервіс не може поставити в чергу окремий хід розмови. Ваше повідомлення не "

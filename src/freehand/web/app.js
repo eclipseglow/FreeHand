@@ -7263,16 +7263,13 @@ async function rewindPreview(id, n) {
       const current = await api(`${base}/changes`);
       if (!current.off && current.label === history[start].text.slice(0, 200) && !current.files.length) return current;
     }
-    throw Object.assign(new Error("This running service cannot preview this message. "
-      + "You can still choose whether to revert files; they will be checked when you confirm."),
-      { code: "preview_unsupported" });
+    return { files: [], legacy: true };
   }
   const owned = new Set(later.filter(event => event.type === "changes")
     .flatMap(event => (event.files || []).map(file => file.path)));
   const data = await api(`${base}/changes?commit=${encodeURIComponent(checkpoint.commit)}`);
   if (!Array.isArray(data.files)) throw new Error("The service returned an invalid file preview.");
-  return { ...data, files: data.files.filter(file => owned.has(file.path)), legacy: true,
-    partial: later.some(event => event.type === "changes" && event.files?.length >= 200) };
+  return { files: data.files.filter(file => owned.has(file.path)), legacy: true };
 }
 
 function confirmRewind(id, n, refresh = false) {
@@ -7312,7 +7309,7 @@ function confirmRewind(id, n, refresh = false) {
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       const revert = files.checked && !files.disabled;
-      if (confirm.disabled || !active()) return;
+      if (confirm.disabled || (revert && !revision) || !active()) return;
       done({ what: revert ? "both" : "conversation", force: revert && conflicts > 0,
         revision: revert ? revision : undefined });
     });
@@ -7333,7 +7330,7 @@ function confirmRewind(id, n, refresh = false) {
       listing.classList.toggle("not-restoring", !files.checked);
       if (desiredFiles && !requested) void load();
       if (loading) status.hidden = !desiredFiles;
-      confirm.disabled = desiredFiles && (loading || (refresh && !revision));
+      confirm.disabled = desiredFiles && !revision;
       relabel();
     });
     const load = async () => {
@@ -7341,13 +7338,13 @@ function confirmRewind(id, n, refresh = false) {
       status.hidden = false;
       requested = true;
       loading = true;
+      revision = undefined;
+      listing.replaceChildren();
       confirm.disabled = desiredFiles;
       try {
         const data = await rewindPreview(id, n);
         if (!Array.isArray(data.files)) throw new Error("The service returned an invalid file preview.");
         if (!active()) return;
-        revision = data.revision;
-        listing.replaceChildren();
         for (const file of data.files) {
           const row = el("div", "rewind-file");
           const mark = el("span", "rewind-file-icon");
@@ -7368,6 +7365,13 @@ function confirmRewind(id, n, refresh = false) {
           else if (file.kept) row.append(el("span", "rewind-kept", "Keeps your changes"));
           listing.append(row);
         }
+        // An older service can show a list, but cannot check it again under the restore lock.
+        const hasRevision = typeof data.revision === "string" && data.revision.length > 0;
+        if (data.legacy || (data.files.length && !hasRevision)) {
+          throw Object.assign(new Error("Restart the local service to revert files, "
+            + "or uncheck the box to undo only the conversation."), { code: "preview_unsupported" });
+        }
+        revision = data.revision;
         const unavailable = Boolean(data.off) || !data.files.length;
         if (unavailable && document.activeElement === files) box.focus();
         files.disabled = unavailable;
@@ -7378,20 +7382,22 @@ function confirmRewind(id, n, refresh = false) {
         status.textContent = data.off || (conflicts
           ? `${plural(conflicts, "file")} also changed after the agent edited ${conflicts > 1 ? "them" : "it"}, in the `
             + "same places. Reverting replaces those changes; you can put them back afterwards."
-          : data.partial
-          ? "Some file changes may not be listed. Files are checked again when you confirm."
-          : data.files.length ? (data.legacy ? "Files are checked again when you confirm." : "")
-            : "No file changes to revert.");
+          : data.files.length ? "" : "No file changes to revert.");
         status.hidden = !status.textContent;
       } catch (error) {
         if (!active()) return;
-        // A missing preview is not a failed safety check and must not silently change the person's choice.
+        // Leave the choice checked so a failed preview never silently becomes a conversation-only rewind.
         files.disabled = false;
         files.checked = desiredFiles;
         status.hidden = false;
+        revision = undefined;
         recordDiag("rewind-preview", error.message);
-        status.replaceChildren(el("span", "", "File preview unavailable. Your selection has not changed."),
-          el("span", "rewind-error-detail", error.message));
+        status.replaceChildren();
+        if (error.code !== "preview_unsupported") {
+          status.append(el("span", "",
+            "File preview unavailable. Retry or uncheck the box to undo only the conversation."));
+        }
+        status.append(el("span", "rewind-error-detail", error.message));
         const retry = el("button", "btn", "Try again");
         retry.type = "button";
         retry.addEventListener("click", load);
@@ -7404,7 +7410,7 @@ function confirmRewind(id, n, refresh = false) {
         }
       }
       loading = false;
-      if (active()) confirm.disabled = refresh && files.checked && !revision;
+      if (active()) confirm.disabled = files.checked && !revision;
     };
     if (refresh) queueMicrotask(() => { if (active()) files.click(); });
   }, "rewind-dialog");

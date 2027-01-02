@@ -602,10 +602,9 @@ export default {
   "File access revoked": "Acesso aos arquivos revogado",
   "File path copied": "Caminho do arquivo copiado",
   "File preview": "Prévia do arquivo",
-  "File preview unavailable. Your selection has not changed.":
-    "Prévia do arquivo indisponível. Sua seleção não foi alterada.",
+  "File preview unavailable. Retry or uncheck the box to undo only the conversation.":
+    "Prévia indisponível. Tente novamente ou desmarque a caixa para desfazer apenas a conversa.",
   "Files": "Arquivos",
-  "Files are checked again when you confirm.": "Os arquivos são verificados novamente quando você confirma.",
   "Filter sessions": "Filtrar sessões",
   "Filter this folder": "Filtrar esta pasta",
   "Find in this conversation": "Localizar nesta conversa",
@@ -1125,6 +1124,8 @@ export default {
     + "then reopen its address."]:
     "Reinicie o serviço local para alterar as configurações de perguntas proativas. Pare e reinicie o "
       + "freehand web e abra o endereço novamente.",
+  "Restart the local service to revert files, or uncheck the box to undo only the conversation.":
+    "Reinicie o serviço local para reverter os arquivos ou desmarque a caixa para desfazer apenas a conversa.",
   ["Restart the local service to use next-question suggestions. Reloading the window only "
       + "refreshes the interface."]:
     "Reinicie o serviço local para usar as sugestões para a próxima pergunta. Recarregar a janela "
@@ -1301,9 +1302,6 @@ export default {
   "Some attachments could not be added. Remove or reattach the failed files before sending.":
     "Não foi possível adicionar alguns anexos. Remova ou anexe novamente os arquivos com falha "
       + "antes de enviar.",
-  "Some file changes may not be listed. Files are checked again when you confirm.":
-    "Algumas alterações nos arquivos podem não aparecer na lista. Os arquivos serão verificados "
-      + "novamente quando você confirmar.",
   "Some models have no known price, so the totals leave them out.":
     "Os preços de alguns modelos são desconhecidos, por isso eles ficam de fora dos totais.",
   "Some models have unknown pricing; totals are incomplete.":
@@ -1383,6 +1381,8 @@ export default {
   "The editor that Open in editor uses": "O editor usado pela opção Abrir no editor",
   "The file checkpoint is still being saved. Only the conversation will be undone.":
     "O ponto de verificação dos arquivos ainda está sendo salvo. Somente a conversa será desfeita.",
+  "The file preview changed. Review the updated list before confirming.":
+    "A prévia dos arquivos mudou. Confira a lista atualizada antes de confirmar.",
   "The files could not be restored: Cannot restore $1: a folder is in the way. No files were changed.":
     "Não foi possível restaurar os arquivos: uma pasta impede a restauração de $1. Nenhum arquivo "
       + "foi alterado.",
@@ -1462,10 +1462,6 @@ export default {
       + "edições manuais posteriores serão perdidas.",
   "This restores the file as it was before your last message.":
     "O arquivo será restaurado ao estado anterior à sua última mensagem.",
-  ["This running service cannot preview this message. You can still choose whether to revert "
-      + "files; they will be checked when you confirm."]:
-    "O serviço em execução não pode mostrar uma prévia desta mensagem. Você ainda pode escolher se "
-      + "quer reverter os arquivos. Eles serão verificados quando você confirmar.",
   ["This running service cannot queue a separate turn. Your message has not been sent. Wait for "
       + "running tasks to finish, then restart the local service; reloading the window is not enough."]:
     "O serviço em execução não pode colocar um turno separado na fila. Sua mensagem não foi "

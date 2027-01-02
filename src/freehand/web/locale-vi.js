@@ -592,10 +592,9 @@ export default {
   "File access revoked": "Đã thu hồi quyền truy cập tệp",
   "File path copied": "Đã sao chép đường dẫn tệp",
   "File preview": "Xem trước tệp",
-  "File preview unavailable. Your selection has not changed.":
-    "Không thể xem trước tệp. Lựa chọn của bạn vẫn được giữ nguyên.",
+  "File preview unavailable. Retry or uncheck the box to undo only the conversation.":
+    "Không thể xem trước tệp. Hãy thử lại hoặc bỏ chọn để chỉ hoàn tác cuộc trò chuyện.",
   "Files": "Tệp",
-  "Files are checked again when you confirm.": "Các tệp sẽ được kiểm tra lại khi bạn xác nhận.",
   "Filter sessions": "Lọc phiên",
   "Filter this folder": "Lọc trong thư mục này",
   "Find in this conversation": "Tìm trong cuộc trò chuyện này",
@@ -1115,6 +1114,8 @@ export default {
     + "then reopen its address."]:
     "Hãy khởi động lại dịch vụ cục bộ để thay đổi cài đặt chủ động đặt câu hỏi. Dừng và khởi động lại "
       + "freehand web, sau đó mở lại địa chỉ của dịch vụ.",
+  "Restart the local service to revert files, or uncheck the box to undo only the conversation.":
+    "Khởi động lại dịch vụ cục bộ để hoàn tác thay đổi tệp hoặc bỏ chọn để chỉ hoàn tác cuộc trò chuyện.",
   ["Restart the local service to use next-question suggestions. Reloading the window only "
       + "refreshes the interface."]:
     "Khởi động lại dịch vụ cục bộ để dùng tính năng gợi ý câu hỏi tiếp theo. Tải lại cửa sổ chỉ làm "
@@ -1287,8 +1288,6 @@ export default {
   "Skipped": "Đã bỏ qua",
   "Some attachments could not be added. Remove or reattach the failed files before sending.":
     "Không thể thêm một số tệp đính kèm. Hãy gỡ hoặc đính kèm lại các tệp bị lỗi trước khi gửi.",
-  "Some file changes may not be listed. Files are checked again when you confirm.":
-    "Một số thay đổi trong tệp có thể chưa được liệt kê. Các tệp sẽ được kiểm tra lại khi bạn xác nhận.",
   "Some models have no known price, so the totals leave them out.":
     "Chưa rõ giá của một số mô hình nên tổng chi phí không bao gồm các mô hình đó.",
   "Some models have unknown pricing; totals are incomplete.":
@@ -1369,6 +1368,8 @@ export default {
   "The editor that Open in editor uses": "Trình soạn thảo dùng cho thao tác “Mở trong trình soạn thảo”",
   "The file checkpoint is still being saved. Only the conversation will be undone.":
     "Điểm khôi phục tệp vẫn đang được lưu. Chỉ cuộc trò chuyện được hoàn tác.",
+  "The file preview changed. Review the updated list before confirming.":
+    "Bản xem trước tệp đã thay đổi. Hãy xem danh sách mới trước khi xác nhận.",
   "The files could not be restored: Cannot restore $1: a folder is in the way. No files were changed.":
     "Không thể khôi phục các tệp: Không thể khôi phục $1 vì đã có một thư mục tại vị trí đó. Không "
       + "có tệp nào bị thay đổi.",
@@ -1446,10 +1447,6 @@ export default {
       + "sửa thủ công sau đó sẽ bị mất.",
   "This restores the file as it was before your last message.":
     "Thao tác này sẽ khôi phục tệp về trạng thái trước tin nhắn gần nhất của bạn.",
-  ["This running service cannot preview this message. You can still choose whether to revert "
-      + "files; they will be checked when you confirm."]:
-    "Dịch vụ đang chạy không thể xem trước tin nhắn này. Bạn vẫn có thể chọn có hoàn nguyên các tệp "
-      + "hay không. Các tệp sẽ được kiểm tra khi bạn xác nhận.",
   ["This running service cannot queue a separate turn. Your message has not been sent. Wait for "
       + "running tasks to finish, then restart the local service; reloading the window is not enough."]:
     "Dịch vụ đang chạy không thể đưa một lượt xử lý riêng vào hàng đợi. Tin nhắn của bạn chưa được "
